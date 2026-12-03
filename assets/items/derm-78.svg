@@ -1,29 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
   <defs>
-    <linearGradient id="porc304" x1="15%" y1="5%" x2="85%" y2="95%">
+    <linearGradient id="porc310" x1="15%" y1="5%" x2="85%" y2="95%">
       <stop offset="0%" stop-color="#ffffff"/>
       <stop offset="55%" stop-color="#f2f2f7"/>
       <stop offset="100%" stop-color="#dfe1e8"/>
     </linearGradient>
-    <linearGradient id="porcDark304" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="porcDark310" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#eceef2"/>
       <stop offset="100%" stop-color="#cfd3dc"/>
     </linearGradient>
-    <radialGradient id="zoneGlow304" cx="50%" cy="50%" r="50%">
+    <radialGradient id="zoneGlow310" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
       <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
       <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="glassVial304" x1="0%" y1="0%" x2="100%" y2="0%">
+    <linearGradient id="glassVial310" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#ffffff"/>
       <stop offset="32%" stop-color="#f5f5f7"/>
       <stop offset="76%" stop-color="#e5e7ed"/>
       <stop offset="100%" stop-color="#d2d2d7"/>
     </linearGradient>
-    <marker id="arr304" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <marker id="arr310" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
     </marker>
-    <marker id="arrInk304" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+    <marker id="arrInk310" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
     </marker>
   </defs>
@@ -34,7 +34,7 @@
           <g transform="rotate(-24 195 205)">
             <rect x="82" y="194" width="66" height="8" rx="3" fill="#515154"/>
             <rect x="64" y="182" width="18" height="32" rx="4" fill="#1d1d1f"/>
-            <rect x="148" y="180" width="136" height="36" rx="6" fill="url(#glassVial304)" stroke="#1d1d1f" stroke-width="1.8"/>
+            <rect x="148" y="180" width="136" height="36" rx="6" fill="url(#glassVial310)" stroke="#1d1d1f" stroke-width="1.8"/>
             <rect x="172" y="180" width="44" height="36" fill="#0071e3" fill-opacity="0.16"/>
             <!-- Graduations -->
             <line x1="168" y1="184" x2="168" y2="194" stroke="#515154" stroke-width="1.2"/>
@@ -52,12 +52,12 @@
       <line x1="340" y1="88" x2="340" y2="344" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
       <text x="456" y="88" text-anchor="middle" font-size="11" font-weight="600" fill="#86868b" letter-spacing="1">TARGET ANATOMY</text>
       <!-- Minimalist JECT anatomical face wireframe -->
-      <path d="M 456 106 C 500 106, 526 142, 524 192 C 522 238, 494 282, 456 290 C 418 282, 390 238, 388 192 C 386 142, 412 106, 456 106 Z" fill="url(#porc304)" stroke="#1d1d1f" stroke-width="1.6"/>
+      <path d="M 456 106 C 500 106, 526 142, 524 192 C 522 238, 494 282, 456 290 C 418 282, 390 238, 388 192 C 386 142, 412 106, 456 106 Z" fill="url(#porc310)" stroke="#1d1d1f" stroke-width="1.6"/>
       <path d="M 412 164 Q 426 156 440 164" stroke="#1d1d1f" stroke-width="1.3"/>
       <path d="M 472 164 Q 486 156 500 164" stroke="#1d1d1f" stroke-width="1.3"/>
       <path d="M 450 202 L 462 202" stroke="#1d1d1f" stroke-opacity="0.5" stroke-width="1.2"/>
       <path d="M 438 240 Q 456 246 474 240" stroke="#1d1d1f" stroke-width="1.4"/>
-      <ellipse cx="456" cy="196" rx="46" ry="60" fill="url(#zoneGlow304)" stroke="#0071e3" stroke-width="2" stroke-dasharray="4 3"/>
+      <ellipse cx="456" cy="196" rx="46" ry="60" fill="url(#zoneGlow310)" stroke="#0071e3" stroke-width="2" stroke-dasharray="4 3"/>
       <text x="456" y="322" text-anchor="middle" font-size="13" font-weight="600" fill="#0071e3">靶区：全面部中胚层真皮浅层</text>
       <text x="456" y="344" text-anchor="middle" font-size="12" fill="#515154">层次：表皮 / 浅真皮层</text>
     </g>

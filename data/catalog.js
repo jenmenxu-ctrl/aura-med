@@ -8481,10 +8481,10 @@ export const CATALOG = {
       "heroImg": "./assets/heroes/hero_surgery.webp",
       "headline": "全科整形手术",
       "tagline": "全项明码公开，到院零额外收费。",
-      "subtitle": "上海院区 · 131 项术前术后分解图解",
+      "subtitle": "上海院区 · 138 项术前术后分解图解",
       "priceLabel": "私享价",
       "note": "全项明码公开，到院零额外收费；多项同台麻检只收一次，眼部组合比单做立省。",
-      "count": 131
+      "count": 138
     },
     {
       "key": "dental",
@@ -8510,7 +8510,7 @@ export const CATALOG = {
       "subtitle": "上海 / 江苏 / 浙江执业医师一对一上门",
       "priceLabel": "上门价",
       "note": "覆盖上海 / 江苏 / 浙江执业医师上门，当面扫码验真。",
-      "count": 69
+      "count": 68
     },
     {
       "key": "dermatology",
@@ -11772,6 +11772,181 @@ export const CATALOG = {
       }
     },
     {
+      "id": "surg-132",
+      "category": "surgery",
+      "subcat": "植发",
+      "brandCn": "全科整形 · 植发专研",
+      "name": "剃发植眉",
+      "unit": "全含",
+      "origPrice": null,
+      "price": 2680,
+      "allInclusive": true,
+      "anesthesia": "none",
+      "consumableGroups": [],
+      "imageUrl": "./assets/items/surg-132.svg",
+      "tagline": "双侧眉形加密塑形 · 后枕局部剃发提取单根细软毛囊，按原生眉流自然种植（已含术前体检与全部费用）",
+      "zone": "双侧眉形加密塑形",
+      "mechanism": "后枕局部剃发提取单根细软毛囊，按原生眉流自然种植（已含术前体检与全部费用）",
+      "recovery": "约 5–7 天血痂清落",
+      "tag": "含体检全包",
+      "guide": {
+        "pre": "前 1 天洗净头发、近 3 天禁酒，当天穿开衫拉链外套防脱衣碰伤毛囊（已含术前体检）。",
+        "post": "前 48 小时避沾水，5–7 天按医嘱温柔清理血痂，忌抓挠与辛辣烟酒。",
+        "pitfall": "所标价格已含术前体检与全部费用，到院零额外收费；确认毛流自然衔接不生硬。"
+      }
+    },
+    {
+      "id": "surg-133",
+      "category": "surgery",
+      "subcat": "植发",
+      "brandCn": "全科整形 · 植发专研",
+      "name": "不剃发植眉",
+      "unit": "全含",
+      "origPrice": null,
+      "price": 3680,
+      "allInclusive": true,
+      "anesthesia": "none",
+      "consumableGroups": [],
+      "imageUrl": "./assets/items/surg-133.svg",
+      "tagline": "双侧眉形无痕加密 · 全程不剃发隐形提取细软毛囊，即刻呈现自然眉形（已含术前体检与全部费用）",
+      "zone": "双侧眉形无痕加密",
+      "mechanism": "全程不剃发隐形提取细软毛囊，即刻呈现自然眉形（已含术前体检与全部费用）",
+      "recovery": "约 5–7 天血痂清落",
+      "tag": "含体检全包",
+      "guide": {
+        "pre": "前 1 天洗净头发、近 3 天禁酒，当天穿开衫拉链外套防脱衣碰伤毛囊（已含术前体检）。",
+        "post": "前 48 小时避沾水，5–7 天按医嘱温柔清理血痂，忌抓挠与辛辣烟酒。",
+        "pitfall": "所标价格已含术前体检与全部费用，到院零额外收费；确认毛流自然衔接不生硬。"
+      }
+    },
+    {
+      "id": "surg-134",
+      "category": "surgery",
+      "subcat": "植发",
+      "brandCn": "全科整形 · 植发专研",
+      "name": "短发植发（3000单位内）",
+      "unit": "3000单位内",
+      "origPrice": null,
+      "price": 2680,
+      "allInclusive": true,
+      "anesthesia": "none",
+      "consumableGroups": [],
+      "imageUrl": "./assets/items/surg-134.svg",
+      "tagline": "发际线 / 额角 / 头顶加密 · 3000 单位内一口价全含术前体检与全部费用；若 3000 单位不够，超出加单位按 ¥1/单位透明计费",
+      "zone": "发际线 / 额角 / 头顶加密",
+      "mechanism": "3000 单位内一口价全含术前体检与全部费用；若 3000 单位不够，超出加单位按 ¥1/单位透明计费",
+      "recovery": "约 5–7 天血痂清落",
+      "tag": "含体检全包",
+      "extraUnitBase": 3000,
+      "extraUnitRate": 1,
+      "guide": {
+        "pre": "前 1 天洗净头发、近 3 天禁酒，当天穿开衫拉链外套防脱衣碰伤毛囊（已含术前体检）。",
+        "post": "前 48 小时避沾水，5–7 天按医嘱温柔清理血痂，忌抓挠与辛辣烟酒。",
+        "pitfall": "所标价格已含术前体检与全部费用，到院零额外收费；确认毛流自然衔接不生硬。"
+      }
+    },
+    {
+      "id": "surg-135",
+      "category": "surgery",
+      "subcat": "植发",
+      "brandCn": "全科整形 · 植发专研",
+      "name": "分层植发（3000单位内）",
+      "unit": "3000单位内",
+      "origPrice": null,
+      "price": 4000,
+      "allInclusive": true,
+      "anesthesia": "none",
+      "consumableGroups": [],
+      "imageUrl": "./assets/items/surg-135.svg",
+      "tagline": "发际线 / 头顶 · 分层隐形提取 · 内层隐藏剃取、外层长发遮盖，当天看不出剃发痕迹；3000 单位内全含体检，超出按 ¥1/单位",
+      "zone": "发际线 / 头顶 · 分层隐形提取",
+      "mechanism": "内层隐藏剃取、外层长发遮盖，当天看不出剃发痕迹；3000 单位内全含体检，超出按 ¥1/单位",
+      "recovery": "约 5–7 天血痂清落 · 当天隐形",
+      "tag": "含体检全包",
+      "extraUnitBase": 3000,
+      "extraUnitRate": 1,
+      "layerExplain": "分层是指仅在后枕部内层隐藏剃取毛囊，外层保留长发自然垂落遮盖，术后当天完全看不出剃发痕迹，兼顾隐形美观与性价比。",
+      "guide": {
+        "pre": "前 1 天洗净头发、近 3 天禁酒，当天穿开衫拉链外套防脱衣碰伤毛囊（已含术前体检）。",
+        "post": "前 48 小时避沾水，5–7 天按医嘱温柔清理血痂，忌抓挠与辛辣烟酒。",
+        "pitfall": "所标价格已含术前体检与全部费用，到院零额外收费；确认毛流自然衔接不生硬。"
+      }
+    },
+    {
+      "id": "surg-136",
+      "category": "surgery",
+      "subcat": "植发",
+      "brandCn": "全科整形 · 植发专研",
+      "name": "长发植发（3000单位内 · 不剃发）",
+      "unit": "3000单位内",
+      "origPrice": null,
+      "price": 5980,
+      "allInclusive": true,
+      "anesthesia": "none",
+      "consumableGroups": [],
+      "imageUrl": "./assets/items/surg-136.svg",
+      "tagline": "发际线 / 头顶 · 长发直植 · 全程不剃发、直接提取长发毛囊移植，零尴尬期；3000 单位内全含体检，若 3000 单位不够，加单位按 ¥2/单位",
+      "zone": "发际线 / 头顶 · 长发直植",
+      "mechanism": "全程不剃发、直接提取长发毛囊移植，零尴尬期；3000 单位内全含体检，若 3000 单位不够，加单位按 ¥2/单位",
+      "recovery": "约 5–7 天血痂清落 · 零尴尬期",
+      "tag": "含体检全包",
+      "extraUnitBase": 3000,
+      "extraUnitRate": 2,
+      "guide": {
+        "pre": "前 1 天洗净头发、近 3 天禁酒，当天穿开衫拉链外套防脱衣碰伤毛囊（已含术前体检）。",
+        "post": "前 48 小时避沾水，5–7 天按医嘱温柔清理血痂，忌抓挠与辛辣烟酒。",
+        "pitfall": "所标价格已含术前体检与全部费用，到院零额外收费；确认毛流自然衔接不生硬。"
+      }
+    },
+    {
+      "id": "surg-137",
+      "category": "surgery",
+      "subcat": "植发",
+      "brandCn": "全科整形 · 植发专研",
+      "name": "私密种植",
+      "unit": "全含",
+      "origPrice": null,
+      "price": 4580,
+      "allInclusive": true,
+      "anesthesia": "none",
+      "consumableGroups": [],
+      "imageUrl": "./assets/items/surg-137.svg",
+      "tagline": "私密区自然毛发美学重塑 · 精细微针单根按原生弧度自然种植（已含术前体检与全部费用）",
+      "zone": "私密区自然毛发美学重塑",
+      "mechanism": "精细微针单根按原生弧度自然种植（已含术前体检与全部费用）",
+      "recovery": "约 7 天恢复自然",
+      "tag": "含体检全包",
+      "guide": {
+        "pre": "前 1 天洗净头发、近 3 天禁酒，当天穿开衫拉链外套防脱衣碰伤毛囊（已含术前体检）。",
+        "post": "前 48 小时避沾水，5–7 天按医嘱温柔清理血痂，忌抓挠与辛辣烟酒。",
+        "pitfall": "所标价格已含术前体检与全部费用，到院零额外收费；确认毛流自然衔接不生硬。"
+      }
+    },
+    {
+      "id": "surg-138",
+      "category": "surgery",
+      "subcat": "植发",
+      "brandCn": "全科整形 · 植发专研",
+      "name": "疤痕植发",
+      "unit": "全含",
+      "origPrice": null,
+      "price": 3980,
+      "allInclusive": true,
+      "anesthesia": "none",
+      "consumableGroups": [],
+      "imageUrl": "./assets/items/surg-138.svg",
+      "tagline": "头部 / 眉区 / 鬓角疤痕遮盖 · 评估疤痕血运后高密种植，自然遮盖无发区（已含术前体检与全部费用）",
+      "zone": "头部 / 眉区 / 鬓角疤痕遮盖",
+      "mechanism": "评估疤痕血运后高密种植，自然遮盖无发区（已含术前体检与全部费用）",
+      "recovery": "约 5–7 天血痂清落",
+      "tag": "含体检全包",
+      "guide": {
+        "pre": "前 1 天洗净头发、近 3 天禁酒，当天穿开衫拉链外套防脱衣碰伤毛囊（已含术前体检）。",
+        "post": "前 48 小时避沾水，5–7 天按医嘱温柔清理血痂，忌抓挠与辛辣烟酒。",
+        "pitfall": "所标价格已含术前体检与全部费用，到院零额外收费；确认毛流自然衔接不生硬。"
+      }
+    },
+    {
       "id": "dent-1",
       "category": "dental",
       "subcat": "全瓷贴面",
@@ -13743,27 +13918,6 @@ export const CATALOG = {
         "pre": "素颜避开生理期、孕哺乳期，前 24 小时禁酒，当面扫码核对批号。",
         "post": "6 小时不沾水，4 小时勿平躺按摩，1 周勿蒸桑拿、7–14 天显效。",
         "pitfall": "两次间隔至少 3 个月以上防产生抗体耐药；当面看清药瓶拆封杜绝低价分装。"
-      }
-    },
-    {
-      "id": "visit-69",
-      "category": "visiting",
-      "subcat": "特殊专项",
-      "brandCn": "上门医师 · 原厂直达",
-      "name": "微针植发 3000 单位",
-      "unit": "3000单位",
-      "origPrice": 9800,
-      "price": 3000,
-      "imageUrl": "./assets/items/visit-69.svg",
-      "tagline": "独立毛发美学定制专项 · 按自然毛流高密种植",
-      "zone": "发际线 / 额角 / 头顶加密区",
-      "mechanism": "0.6mm 微针精准避开原生毛囊，按自然毛流角度移植 3000 单位",
-      "recovery": "约 5–7 天血痂清落",
-      "tag": "上门医师",
-      "guide": {
-        "pre": "术前 1 周避开阳光暴晒与刺激护肤品，点阵与皮秒爆破需素颜到院。",
-        "post": "严格物理防晒并多敷医用修复面膜；点阵结痂切忌手抠待其自然脱落。",
-        "pitfall": "反黑多因术后防晒偷懒所致；GSD 脱毛按年卡或单次自选不捆绑强制加项。"
       }
     },
     {

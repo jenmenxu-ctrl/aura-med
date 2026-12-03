@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
+  <defs>
+    <linearGradient id="porc132" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f2f2f7"/>
+      <stop offset="100%" stop-color="#dfe1e8"/>
+    </linearGradient>
+    <linearGradient id="porcDark132" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eceef2"/>
+      <stop offset="100%" stop-color="#cfd3dc"/>
+    </linearGradient>
+    <radialGradient id="zoneGlow132" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassVial132" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#f5f5f7"/>
+      <stop offset="76%" stop-color="#e5e7ed"/>
+      <stop offset="100%" stop-color="#d2d2d7"/>
+    </linearGradient>
+    <marker id="arr132" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
+    </marker>
+    <marker id="arrInk132" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
+    </marker>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif">
+  
+        <path d="M 184 196 Q 226 168 272 192 Q 228 184 184 196 Z" fill="url(#zoneGlow132)" stroke="#1d1d1f" stroke-width="1.6"/>
+        <path d="M 294 192 Q 340 168 382 196 Q 338 184 294 192 Z" fill="url(#zoneGlow132)" stroke="#1d1d1f" stroke-width="1.6"/>
+        <path d="M 192 188 L 204 176 M 212 183 L 226 172 M 234 181 L 248 175 M 254 184 L 266 184" stroke="#0071e3" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M 374 188 L 362 176 M 354 183 L 340 172 M 332 181 L 318 175 M 312 184 L 300 184" stroke="#0071e3" stroke-width="1.8" stroke-linecap="round"/>
+    <g>
+      <text x="283" y="128" text-anchor="end" font-size="14" font-weight="600" fill="#0071e3" letter-spacing="0.2">局部剃发单根</text>
+      <text x="283" y="148" text-anchor="end" font-size="11.5" font-weight="400" fill="#515154">按原生眉流坡度精密加密</text>
+    </g>
+    <g>
+      <line x1="64" y1="392" x2="576" y2="392" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <circle cx="72" cy="414" r="3.5" fill="#0071e3"/>
+      <text x="86" y="418" font-size="12.5" font-weight="600" fill="#1d1d1f">双侧眉形加密塑形</text>
+      <text x="576" y="418" text-anchor="end" font-size="12" fill="#86868b" letter-spacing="0.3">剃发植眉</text>
+    </g>
+  </g>
+</svg>

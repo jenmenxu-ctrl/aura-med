@@ -2819,3 +2819,94 @@ html, body.apple-cn-page {
 #viewCategory {
   padding-bottom: 92px;
 }
+
+/* ==================== 11. 植发专题：含体检全包徽章 · 分层释义 · 超出单位加选器 ==================== */
+.cat-anes-badge.is-allin {
+  background: rgba(0, 113, 227, 0.08);
+  color: #0066cc;
+  border-color: rgba(0, 113, 227, 0.16);
+}
+
+.buy-hair-explain {
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.buy-hair-explain strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.buy-hair-explain p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #515154;
+}
+
+.buy-hair-units-box {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  padding: 13px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.buy-hair-units-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.buy-hair-units-head strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.buy-hair-units-head span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0071e3;
+}
+.buy-hair-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.buy-hair-preset-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #ffffff;
+  color: #1d1d1f;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+.buy-hair-preset-btn:hover {
+  border-color: rgba(0, 113, 227, 0.5);
+}
+.buy-hair-preset-btn.selected {
+  background: rgba(0, 113, 227, 0.08);
+  border-color: #0071e3;
+  color: #0071e3;
+  font-weight: 600;
+}
+.buy-hair-adjust-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 12.5px;
+  color: #515154;
+}

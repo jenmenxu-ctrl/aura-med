@@ -182,6 +182,7 @@ const state = {
     anesthesia: 'local',
     consumables: {},
     comboItemIds: [],
+    extraHairUnits: 0,
     otherConsumablesOpen: false
   },
   productDarkMode: false,
@@ -293,7 +294,7 @@ function serializeComboIdsKey(ids = []) {
 function isQuantitySelectableItem(item) {
   if (!item) return true;
   if (item.category === 'bone') return false;
-  if (item.category === 'surgery' && item.anesthesia !== 'none') return false;
+  if (item.category === 'surgery' && (item.anesthesia !== 'none' || item.subcat === '植发')) return false;
   return true;
 }
 
@@ -405,7 +406,10 @@ function computeExtrasBreakdown(item, config = {}) {
   }
 
   const consumablesTotal = Number(consumableLines.reduce((s, r) => s + r.lineTotal, 0).toFixed(2));
-  const itemsOnlyTotal = Number((baseTotal + consumablesTotal).toFixed(2));
+  const extraUnitRate = Number(item.extraUnitRate || 0);
+  const extraHairUnits = extraUnitRate > 0 ? Math.max(0, Math.round(Number(config.extraHairUnits) || 0)) : 0;
+  const extraHairFee = Number((extraHairUnits * extraUnitRate).toFixed(2));
+  const itemsOnlyTotal = Number((baseTotal + consumablesTotal + extraHairFee).toFixed(2));
   const grandTotal = Number((itemsOnlyTotal + anesFee).toFixed(2));
 
   const specParts = [];
@@ -414,6 +418,12 @@ function computeExtrasBreakdown(item, config = {}) {
   }
   if (consumableLines.length) {
     specParts.push(consumableLines.map((c) => `${c.name}${c.qty > 1 ? `×${c.qty}${c.unit}` : ''}`).join('、'));
+  }
+  if (extraHairUnits > 0) {
+    specParts.push(`加选 ${extraHairUnits} 单位`);
+  }
+  if (item.allInclusive) {
+    specParts.push('已含体检全包');
   }
   if (anesMode === 'local') specParts.push('局麻 ¥380');
   else if (anesMode === 'general') specParts.push('全麻 ¥1,980');
@@ -431,6 +441,8 @@ function computeExtrasBreakdown(item, config = {}) {
     anesFee,
     consumableLines,
     consumablesTotal,
+    extraHairUnits,
+    extraHairFee,
     itemsOnlyTotal,
     grandTotal,
     fullSpecLabel: specParts.length ? specParts.join(' · ') : (item.unit || '次')
@@ -1126,8 +1138,8 @@ const SEARCH_SYNONYMS = {
   '美白': ['超光子', 'm22', 'dpl', '皮秒', '调q', '刷酸', '净斑'],
   '祛斑': ['皮秒', '调q', '超光子', '净斑', '阻断斑'],
   '补水': ['水光', '嗨体', '丽珠兰', '丝丽', '菲洛嘉', '三文鱼'],
-  '发际线': ['植发', '3000'],
-  '植发': ['毛发', '3000'],
+  '发际线': ['植发', '分层', '长发', '短发'],
+  '植发': ['毛发', '植眉', '分层', '长发', '种植'],
   '整牙': ['隐适美', '时代天使', '矫正', '正畸', '贴面'],
   '矫正': ['隐适美', '时代天使', '正畸'],
   '磨骨': ['颧骨', '下颌角', 'v-line', '双鄂'],
@@ -1152,7 +1164,7 @@ function renderGlobalSearchSuggestions(rawQuery) {
   const box = document.getElementById('globalSearchResults');
   if (!box) return;
   const q = rawQuery.trim().toLowerCase();
-  const featuredIds = ['surg-1', 'dent-19', 'visit-1', 'visit-69', 'derm-132', 'bone-7'];
+  const featuredIds = ['surg-1', 'dent-19', 'visit-1', 'surg-135', 'derm-132', 'bone-7'];
   const matches = q
     ? CATALOG.items.filter((p) => matchesQueryWithSynonyms(`${p.name} ${p.subcat} ${p.brandCn} ${p.tagline} ${p.zone || ''} ${p.category}`, q)).slice(0, 6)
     : CATALOG.items.filter((p) => featuredIds.includes(p.id));
@@ -1305,6 +1317,8 @@ function getHydratedBag() {
     const rowSpecParts = [];
     if (bd.comboItems.length > 1) rowSpecParts.push(`含${bd.comboItems.slice(1).map((x) => x.comboShortName || x.name).join('、')}`);
     if (bd.consumableLines.length) rowSpecParts.push(bd.consumableLines.map((c) => `${c.name}${c.qty > 1 ? `×${c.qty}${c.unit}` : ''}`).join('、'));
+    if (bd.extraHairUnits > 0) rowSpecParts.push(`加选 ${bd.extraHairUnits} 单位`);
+    if (item.allInclusive) rowSpecParts.push('含体检全包');
     if (item.category !== 'surgery' && bd.specLabel && bd.specLabel !== item.unit) rowSpecParts.push(bd.specLabel);
     const rowSpec = rowSpecParts.length ? rowSpecParts.join(' · ') : (item.anesthesia === 'general' ? '全麻手术' : item.anesthesia === 'local' ? '局麻手术' : (item.unit || '次'));
 
@@ -1730,6 +1744,7 @@ function navigateBuy(itemId, preset = {}) {
   state.buyConfig.anesthesia = item.category === 'surgery' ? (item.anesthesia || 'local') : 'none';
   state.buyConfig.consumables = {};
   state.buyConfig.comboItemIds = [];
+  state.buyConfig.extraHairUnits = 0;
   state.buyConfig.otherConsumablesOpen = false;
   setHashRoute(`#buy/${encodeURIComponent(item.id)}`);
 }
@@ -1776,6 +1791,7 @@ function syncFromHash() {
         state.buyConfig.anesthesia = nextItem.category === 'surgery' ? (nextItem.anesthesia || 'local') : 'none';
         state.buyConfig.consumables = {};
         state.buyConfig.comboItemIds = [];
+        state.buyConfig.extraHairUnits = 0;
         state.buyConfig.otherConsumablesOpen = false;
       }
       switchActiveView('buy');
@@ -2457,13 +2473,15 @@ function renderCategoryView(catKey) {
                   'div',
                   { className: 'ject-proc-meta' },
                   h('span', { className: `ject-proc-tag ${meta.key === 'bone' ? 'is-bone' : ''}` }, meta.key === 'bone' ? '5 折礼遇' : (it.zone || it.subcat)),
-                  meta.key === 'surgery' && it.anesthesia && it.anesthesia !== 'none'
-                    ? h(
-                        'span',
-                        { className: `cat-anes-badge ${it.anesthesia === 'general' ? 'is-general' : 'is-local'}` },
-                        it.anesthesia === 'general' ? '全麻 ¥1,980' : '局麻 ¥380'
-                      )
-                    : null,
+                  meta.key === 'surgery' && it.allInclusive
+                    ? h('span', { className: 'cat-anes-badge is-allin' }, '含体检全包')
+                    : (meta.key === 'surgery' && it.anesthesia && it.anesthesia !== 'none'
+                        ? h(
+                            'span',
+                            { className: `cat-anes-badge ${it.anesthesia === 'general' ? 'is-general' : 'is-local'}` },
+                            it.anesthesia === 'general' ? '全麻 ¥1,980' : '局麻 ¥380'
+                          )
+                        : null),
                   h('span', { className: 'ject-proc-unit' }, it.unit || '次')
                 ),
                 h('h3', { className: 'ject-proc-title' }, it.name),
@@ -3523,7 +3541,7 @@ function renderBuyView(itemId) {
   const receiptBreakdownEl = h('div', { className: 'buy-receipt-breakdown', id: 'buyReceiptBreakdown' });
 
   function renderReceiptBreakdown(bd) {
-    const hasExtras = item.category === 'surgery' && (bd.anesFee > 0 || bd.consumableLines.length > 0 || bd.comboItems.length > 1);
+    const hasExtras = item.category === 'surgery' && (bd.anesFee > 0 || bd.consumableLines.length > 0 || bd.comboItems.length > 1 || bd.extraHairFee > 0 || item.allInclusive);
     if (!hasExtras) {
       receiptBreakdownEl.replaceChildren();
       receiptBreakdownEl.style.display = 'none';
@@ -3557,8 +3575,18 @@ function renderBuyView(itemId) {
         h(
           'div',
           { className: 'buy-receipt-row' },
-          h('span', null, `${item.name}${cfg.quantity > 1 && isQuantitySelectableItem(item) ? ` × ${cfg.quantity}` : ''}`),
+          h('span', null, `${item.name}${item.allInclusive ? '（已含体检）' : ''}${cfg.quantity > 1 && isQuantitySelectableItem(item) ? ` × ${cfg.quantity}` : ''}`),
           h('strong', null, formatPrice(bd.baseTotal))
+        )
+      );
+    }
+    if (bd.extraHairUnits > 0 && bd.extraHairFee > 0) {
+      rows.push(
+        h(
+          'div',
+          { className: 'buy-receipt-row' },
+          h('span', null, `加选超出单位（${bd.extraHairUnits} 单位 × ¥${item.extraUnitRate}/单位）`),
+          h('strong', null, `+${formatPrice(bd.extraHairFee)}`)
         )
       );
     }
@@ -4069,6 +4097,99 @@ function renderBuyView(itemId) {
         renderConsumablesSection();
         step1Nodes.push(consumableMount);
       }
+    } else if (item.category === 'surgery' && item.subcat === '植发') {
+      if (item.layerExplain) {
+        step1Nodes.push(
+          h(
+            'div',
+            { className: 'buy-hair-explain', id: 'buyHairLayerExplain' },
+            h('strong', null, '什么是分层植发？'),
+            h('p', null, item.layerExplain)
+          )
+        );
+      }
+      step1Nodes.push(
+        h(
+          'div',
+          { className: 'buy-hair-explain' },
+          h('strong', null, '费用全含 · 到院零额外收费'),
+          h('p', null, '所标价格已包含术前体检与全部手术费用，不另加收麻醉或其它任何杂费。')
+        )
+      );
+      if (item.extraUnitRate > 0) {
+        const unitsBox = h('div', { className: 'buy-hair-units-box', id: 'buyHairUnitsBox' });
+        const presets = [0, 500, 1000, 1500];
+        function renderHairUnits() {
+          const cur = Math.max(0, Math.round(Number(cfg.extraHairUnits) || 0));
+          mount(
+            unitsBox,
+            h(
+              'div',
+              { className: 'buy-hair-units-head' },
+              h('strong', null, `3000 单位不够？加单位 ¥${item.extraUnitRate}/单位`),
+              h('span', null, cur > 0 ? `+${cur} 单位 (+${formatPrice(cur * item.extraUnitRate)})` : '3000 单位内')
+            ),
+            h(
+              'div',
+              { className: 'buy-hair-presets' },
+              presets.map((pVal) =>
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: `buy-hair-preset-btn ${cur === pVal ? 'selected' : ''}`,
+                    dataset: { extraUnits: String(pVal) },
+                    onClick: () => {
+                      cfg.extraHairUnits = pVal;
+                      renderHairUnits();
+                      refreshLiveBuyPrice(true);
+                    }
+                  },
+                  pVal === 0 ? '不加单位' : `+${pVal} 单位`
+                )
+              )
+            ),
+            h(
+              'div',
+              { className: 'buy-hair-adjust-row' },
+              h('span', null, '精准增减（每次 100 单位）'),
+              h(
+                'div',
+                { className: 'buy-cons-stepper', style: { marginTop: '0', paddingLeft: '0' } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '减少100单位',
+                    onClick: () => {
+                      cfg.extraHairUnits = Math.max(0, cur - 100);
+                      renderHairUnits();
+                      refreshLiveBuyPrice(true);
+                    }
+                  },
+                  '−'
+                ),
+                h('span', null, `${cur} 单位`),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '增加100单位',
+                    onClick: () => {
+                      cfg.extraHairUnits = Math.min(5000, cur + 100);
+                      renderHairUnits();
+                      refreshLiveBuyPrice(true);
+                    }
+                  },
+                  '+'
+                )
+              )
+            )
+          );
+        }
+        renderHairUnits();
+        step1Nodes.push(unitsBox);
+      }
     }
   }
 
@@ -4110,6 +4231,7 @@ function renderBuyView(itemId) {
     const consKey = serializeConsumablesKey(consCopy);
     const comboCopy = item.eyeComboEligible ? [...(cfg.comboItemIds || [])] : [];
     const comboKey = serializeComboIdsKey(comboCopy);
+    const extraUnitsVal = item.extraUnitRate > 0 ? Math.max(0, Math.round(Number(cfg.extraHairUnits) || 0)) : 0;
     const qtyToAdd = allowQty ? cfg.quantity : 1;
 
     const existing = state.bag.find(
@@ -4118,6 +4240,7 @@ function renderBuyView(itemId) {
         x.directorId === (item.category === 'bone' ? cfg.directorId : '') &&
         x.tier === cfg.tier &&
         (x.anesthesia || 'none') === anesVal &&
+        Number(x.extraHairUnits || 0) === extraUnitsVal &&
         serializeConsumablesKey(x.consumables || {}) === consKey &&
         serializeComboIdsKey(x.comboItemIds || []) === comboKey
     );
@@ -4132,6 +4255,7 @@ function renderBuyView(itemId) {
         anesthesia: anesVal,
         consumables: consCopy,
         comboItemIds: comboCopy,
+        extraHairUnits: extraUnitsVal,
         quantity: qtyToAdd,
         note: cfg.note.trim()
       });
