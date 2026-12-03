@@ -341,8 +341,9 @@ html, body.apple-cn-page {
   justify-content: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 20px 6px;
+  padding: 12px 20px;
   background: #ffffff;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
 .aura-city-chip {
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -2592,7 +2593,7 @@ html, body.apple-cn-page {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 10px 14px 4px;
+    padding: 10px 14px;
   }
   .aura-city-strip::-webkit-scrollbar { display: none; }
 }
@@ -2909,4 +2910,432 @@ html, body.apple-cn-page {
   border-top: 1px solid rgba(0, 0, 0, 0.06);
   font-size: 12.5px;
   color: #515154;
+}
+
+/* ==================== 12. 首页支持医院 / 上门医师 / 全国名医宽弹层 ==================== */
+.alipay-modal.is-wide {
+  max-width: 840px !important;
+}
+.hosp-modal-wrap {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.hosp-modal-head {
+  padding-right: 40px;
+}
+.hosp-modal-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #6e6e73;
+}
+.hosp-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hosp-filter-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: #f5f5f7;
+  color: #1d1d1f;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.hosp-filter-chip:hover {
+  border-color: rgba(0, 113, 227, 0.45);
+  color: #0071e3;
+  background: #ffffff;
+}
+.hosp-filter-chip.active {
+  background: #0071e3;
+  border-color: #0071e3;
+  color: #ffffff;
+}
+.hosp-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hosp-card {
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: auraRowReveal 0.36s var(--spring-smooth) calc(var(--stagger, 0) * 35ms) both;
+}
+.hosp-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hosp-card-titles {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hosp-card-short {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #1d1d1f;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.hosp-card-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1d1d1f;
+  letter-spacing: -0.015em;
+}
+.hosp-card-tag {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: #0071e3;
+  background: rgba(0, 113, 227, 0.08);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.hosp-card-addr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 10px;
+}
+.hosp-card-addr-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1d1d1f;
+}
+.hosp-card-addr-text svg {
+  flex: 0 0 15px;
+  margin-top: 2px;
+  color: #0071e3;
+}
+.hosp-card-intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.58;
+  color: #424245;
+}
+.hosp-doc-section {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hosp-doc-sec-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6e6e73;
+  letter-spacing: 0.02em;
+}
+.hosp-doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hosp-doc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+.hosp-doc-row:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.hosp-doc-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hosp-doc-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.hosp-doc-title {
+  font-size: 11.5px;
+  color: #0066cc;
+  background: rgba(0, 113, 227, 0.07);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.hosp-doc-spec {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #515154;
+}
+.hosp-modal-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.hosp-modal-foot .buy-btn-primary,
+.hosp-modal-foot .buy-btn-secondary {
+  flex: 1 1 220px;
+}
+
+/* 上门脱敏医师弹层 */
+.vdoc-cities-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vdoc-city-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 12px;
+  font-weight: 500;
+  color: #1d1d1f;
+}
+.vdoc-city-pill.is-more {
+  color: #6e6e73;
+  background: #ffffff;
+  border-style: dashed;
+}
+.vdoc-rule-banner {
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 12px;
+  padding: 11px 14px;
+}
+.vdoc-rule-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1d1d1f;
+  margin-bottom: 4px;
+}
+.vdoc-rule-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #515154;
+}
+.vdoc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.vdoc-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vdoc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vdoc-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.vdoc-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: #0071e3;
+  background: rgba(0, 113, 227, 0.08);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.vdoc-resume {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1d1d1f;
+  line-height: 1.4;
+}
+.vdoc-cert {
+  font-size: 11.8px;
+  color: #6e6e73;
+  line-height: 1.45;
+}
+.vdoc-spec {
+  margin: 0;
+  font-size: 12.3px;
+  line-height: 1.5;
+  color: #424245;
+  padding-top: 6px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+/* 全国知名医生（36 位代表 + 渐隐扩展感） */
+.ndoc-filter-more {
+  font-size: 12px;
+  color: #86868b;
+  padding-left: 4px;
+}
+.ndoc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ndoc-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.18s ease;
+}
+.ndoc-card:hover {
+  border-color: rgba(0, 113, 227, 0.35);
+}
+.ndoc-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ndoc-card-id {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ndoc-city-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f5f5f7;
+  color: #1d1d1f;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.ndoc-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.ndoc-title-hosp {
+  font-size: 12px;
+  font-weight: 500;
+  color: #0066cc;
+  line-height: 1.4;
+}
+.ndoc-spec {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.48;
+  color: #515154;
+}
+.ndoc-overflow-more {
+  position: relative;
+  border: 1px dashed rgba(0, 0, 0, 0.14);
+  background: #f5f5f7;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ndoc-fade-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  opacity: 0.45;
+  filter: blur(1.4px);
+  user-select: none;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0));
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0));
+}
+.ndoc-ghost-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 12px;
+  color: #6e6e73;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ndoc-overflow-badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0071e3;
+  background: rgba(0, 113, 227, 0.08);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.ndoc-overflow-note {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: #1d1d1f;
+}
+.ndoc-more-cities {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6e6e73;
+}
+
+@media (max-width: 720px) {
+  .wabi-btn-outline {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    max-width: min(320px, 88vw);
+  }
+  .alipay-modal.is-wide .alipay-modal-body {
+    padding: 22px 16px 20px;
+  }
+  .vdoc-grid,
+  .ndoc-grid,
+  .ndoc-fade-preview {
+    grid-template-columns: 1fr;
+  }
+  .hosp-card {
+    padding: 14px;
+  }
+  .hosp-card-head,
+  .hosp-card-addr {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

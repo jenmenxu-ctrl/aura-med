@@ -1392,15 +1392,37 @@ function copyBagSchedule() {
   copyText(lines.join('\n'), `已复制组合清单与顾问微信 ${WECHAT_ID}`);
 }
 
-function closeAlipayModal() {
-  document.getElementById('alipayModalBackdrop')?.classList.remove('open');
-}
-
-function openAlipayModal(payload) {
+function prepareBackdropModal(isWide = false) {
   closeAllFlyouts();
   const backdrop = document.getElementById('alipayModalBackdrop');
   const body = document.getElementById('alipayModalBody');
-  if (!backdrop || !body) return;
+  const modalBox = backdrop?.querySelector('.alipay-modal');
+  if (!backdrop || !body) return null;
+  if (modalBox) {
+    modalBox.classList.toggle('is-wide', Boolean(isWide));
+    modalBox.scrollTop = 0;
+  }
+  return { backdrop, body };
+}
+
+function createPinIcon() {
+  return svgEl('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+    svgEl('path', { d: 'M12 21s-6-5.2-6-10.5a6 6 0 1 1 12 0C18 15.8 12 21 12 21z' }),
+    svgEl('circle', { cx: 12, cy: 10.5, r: 2.2 })
+  ]);
+}
+
+function closeAlipayModal() {
+  const backdrop = document.getElementById('alipayModalBackdrop');
+  if (!backdrop) return;
+  backdrop.classList.remove('open');
+  backdrop.querySelector('.alipay-modal')?.classList.remove('is-wide');
+}
+
+function openAlipayModal(payload) {
+  const modalCtx = prepareBackdropModal(false);
+  if (!modalCtx) return;
+  const { backdrop, body } = modalCtx;
 
   const plan = computePaymentPlan(payload.total, payload.categories || [], payload.payMode || 'deposit');
   const summaryNoteLines = [
@@ -1885,12 +1907,12 @@ function renderHomeView() {
   if (!root) return;
 
   const QUICK_EXPLORE_CTA = {
-    surgery: { label: '热门眼鼻方案', action: () => navigateBuy('surg-1') },
-    dental: { label: '隐适美 / 瓷贴面', action: () => navigateBuy('dent-19') },
-    visiting: { label: '乔雅登上门预约', action: () => navigateBuy('visit-1') },
-    dermatology: { label: '热玛吉分项直看', action: () => navigateBuy('derm-132') },
-    bone: { label: '韩国院长 5 折选配', action: () => navigateBuy('bone-7') },
-    partners: { label: '申请更低案例价', action: openSupportModal }
+    surgery: { label: '支持的医院', action: () => openCategoryHospitalsModal('surgery') },
+    dental: { label: '支持的医院', action: () => openCategoryHospitalsModal('dental') },
+    visiting: { label: '全国主要城市均有上门医师合作', action: () => openVisitingDoctorsModal() },
+    dermatology: { label: '支持的医院', action: () => openCategoryHospitalsModal('dermatology') },
+    bone: { label: '支持的医院', action: () => openCategoryHospitalsModal('bone') },
+    partners: { label: '全国知名医生', action: () => openNationalDoctorsModal() }
   };
 
   const cityStrip = h(
@@ -1913,7 +1935,7 @@ function renderHomeView() {
     h(
       'button',
       { type: 'button', className: 'aura-city-chip', onClick: () => navigateCategory('partners') },
-      '我在全国其他城市 · 645 家医院全项可约，比团购再低 10%+'
+      '我在全国其他城市 · 645 家医院全项可约，比美团、新氧团购至少再低 10%'
     )
   );
 
@@ -1982,14 +2004,7 @@ function renderHomeView() {
     );
   });
 
-  const promiseLine = h(
-    'div',
-    { className: 'aura-promise-line', 'aria-label': '全项费用透明承诺' },
-    h('span', { className: 'aura-promise-dot', 'aria-hidden': 'true' }),
-    h('span', null, '全项明码公开，到院零额外收费。')
-  );
-
-  mount(root, cityStrip, promiseLine, h('div', { className: 'wabi-home-stack' }, chapters));
+  mount(root, cityStrip, h('div', { className: 'wabi-home-stack' }, chapters));
   renderHomeFocalDock();
 
   if (runtime.homeChapterObserver) runtime.homeChapterObserver.disconnect();
@@ -2041,9 +2056,9 @@ function buildThreeStepStrip(steps, extraClass = '') {
 }
 
 function openPartnerModal(city, clinicName) {
-  const backdrop = document.getElementById('alipayModalBackdrop');
-  const body = document.getElementById('alipayModalBody');
-  if (!backdrop || !body) return;
+  const modalCtx = prepareBackdropModal(false);
+  if (!modalCtx) return;
+  const { backdrop, body } = modalCtx;
 
   const clinic = findPartnerClinic(city, clinicName);
   const highlights = Array.isArray(clinic.highlights) && clinic.highlights.length
@@ -2077,10 +2092,7 @@ function openPartnerModal(city, clinicName) {
     h('span', { className: 'partner-dossier-flap-sub' }, '比美团/新氧团购再低')
   );
 
-  const pinSvg = svgEl('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
-    svgEl('path', { d: 'M12 21s-6-5.2-6-10.5a6 6 0 1 1 12 0C18 15.8 12 21 12 21z' }),
-    svgEl('circle', { cx: 12, cy: 10.5, r: 2.2 })
-  ]);
+  const pinSvg = createPinIcon();
 
   mount(
     body,
@@ -2141,6 +2153,396 @@ function openPartnerModal(city, clinicName) {
       h('span', { className: 'partner-dossier-flap-sub' }, '比美团/新氧团购再低 · 30天退差')
     );
   }, 90);
+}
+
+// ==================== 4A-2. 首页六大板块：支持的医院 / 上门合作医师 / 全国知名医生弹层 ====================
+function openCategoryHospitalsModal(catKey) {
+  const modalCtx = prepareBackdropModal(true);
+  if (!modalCtx) return;
+  const { backdrop, body } = modalCtx;
+
+  const hospitals = (CATALOG.supportedHospitals || {})[catKey] || [];
+  const meta = getCategoryMeta(catKey);
+  const subtitleMap = {
+    surgery: '合作上海 10 家正规整形医疗机构 · 附院区地址、简介与整形外科主诊专家，面诊预约零隐形加价。',
+    dental: '支持在上海 10 家合作院区美容牙科面诊施术 · 含全瓷贴面、正畸及美学口腔执业团队介绍。',
+    dermatology: '含 10 家合作综合院区与 4 家皮肤科专诊（共 14 家）· 全系光电探头与针剂当面扫码验真。',
+    bone: '仅选具备国家卫健委四级高难度颌面轮廓手术资质的合作医院 · 韩国院长限时 5 折亲诊。'
+  };
+  const badgeMap = {
+    surgery: `上海合作院区 · ${hospitals.length} 家`,
+    dental: `口腔美学合作院区 · ${hospitals.length} 家`,
+    dermatology: `含 4 家皮肤科专诊 · 共 ${hospitals.length} 家`,
+    bone: `上海四级颌面资质 · ${hospitals.length} 家`
+  };
+
+  let activeShort = 'ALL';
+  const filterBarMount = h('div', { className: 'hosp-filter-bar' });
+  const listMount = h('div', { className: 'hosp-modal-list' });
+
+  function renderFilterAndList() {
+    if (hospitals.length >= 4) {
+      const chips = [{ key: 'ALL', label: `全部 (${hospitals.length})` }].concat(
+        hospitals.map((hp) => ({ key: hp.shortName, label: hp.shortName }))
+      );
+      mount(
+        filterBarMount,
+        chips.map((c) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              className: `hosp-filter-chip ${activeShort === c.key ? 'active' : ''}`,
+              onClick: () => {
+                activeShort = c.key;
+                renderFilterAndList();
+              }
+            },
+            c.label
+          )
+        )
+      );
+    } else {
+      mount(filterBarMount);
+    }
+
+    const visibleHospitals = activeShort === 'ALL'
+      ? hospitals
+      : hospitals.filter((hp) => hp.shortName === activeShort);
+
+    mount(
+      listMount,
+      visibleHospitals.map((hp, idx) =>
+        h(
+          'article',
+          { className: 'hosp-card', style: { '--stagger': String(Math.min(idx, 8)) } },
+          h(
+            'div',
+            { className: 'hosp-card-head' },
+            h(
+              'div',
+              { className: 'hosp-card-titles' },
+              h('span', { className: 'hosp-card-short' }, hp.shortName),
+              h('h4', { className: 'hosp-card-name' }, hp.name)
+            ),
+            h('span', { className: 'hosp-card-tag' }, hp.tag || '')
+          ),
+          h(
+            'div',
+            { className: 'hosp-card-addr' },
+            h('div', { className: 'hosp-card-addr-text' }, createPinIcon(), h('span', null, hp.address)),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'partner-copy-addr',
+                onClick: () => copyText(hp.address, `已复制 ${hp.shortName} 地址`)
+              },
+              '复制地址'
+            )
+          ),
+          h('p', { className: 'hosp-card-intro' }, hp.intro),
+          h(
+            'div',
+            { className: 'hosp-doc-section' },
+            h('div', { className: 'hosp-doc-sec-title' }, catKey === 'dental' ? '口腔科 / 牙科医师介绍' : catKey === 'bone' ? '四级磨骨 / 颌面专家团队' : catKey === 'dermatology' ? '皮肤光电与微整专家' : '整形外科核心专家团队'),
+            h(
+              'div',
+              { className: 'hosp-doc-list' },
+              (hp.doctors || []).map((doc) =>
+                h(
+                  'div',
+                  { className: 'hosp-doc-row' },
+                  h(
+                    'div',
+                    { className: 'hosp-doc-meta' },
+                    h('span', { className: 'hosp-doc-name' }, doc.name),
+                    h('span', { className: 'hosp-doc-title' }, doc.title)
+                  ),
+                  h('div', { className: 'hosp-doc-spec' }, doc.specialty)
+                )
+              )
+            )
+          )
+        )
+      )
+    );
+  }
+
+  renderFilterAndList();
+
+  mount(
+    body,
+    h(
+      'div',
+      { className: 'hosp-modal-wrap' },
+      h(
+        'div',
+        { className: 'hosp-modal-head' },
+        h('span', { className: 'partner-dossier-badge' }, badgeMap[catKey] || `合作院区 · ${hospitals.length} 家`),
+        h('h3', { className: 'partner-dossier-title' }, `${meta.label} · 支持的医院`),
+        h('p', { className: 'hosp-modal-sub' }, subtitleMap[catKey] || '')
+      ),
+      filterBarMount,
+      listMount,
+      h(
+        'div',
+        { className: 'hosp-modal-foot' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'buy-btn-primary',
+            onClick: () => {
+              closeAlipayModal();
+              navigateCategory(catKey);
+            }
+          },
+          `浏览该板块全部 ${meta.count} 项 ›`
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'buy-btn-secondary',
+            onClick: () => {
+              closeAlipayModal();
+              openSupportModal();
+            }
+          },
+          `微信预约与院区排班 · ${WECHAT_ID}`
+        )
+      )
+    )
+  );
+  backdrop.classList.add('open');
+}
+
+function openVisitingDoctorsModal() {
+  const modalCtx = prepareBackdropModal(true);
+  if (!modalCtx) return;
+  const { backdrop, body } = modalCtx;
+
+  const data = CATALOG.visitingDoctors || {};
+  const cities = data.cities || [];
+  const doctors = data.doctors || [];
+
+  mount(
+    body,
+    h(
+      'div',
+      { className: 'hosp-modal-wrap' },
+      h(
+        'div',
+        { className: 'hosp-modal-head' },
+        h('span', { className: 'partner-dossier-badge' }, '全国主要城市合作 · 当面扫码验真'),
+        h('h3', { className: 'partner-dossier-title' }, data.headline || '全国主要城市均有上门医师合作'),
+        h('p', { className: 'hosp-modal-sub' }, data.subtitle || '')
+      ),
+      h(
+        'div',
+        { className: 'vdoc-cities-row' },
+        cities.map((c) => h('span', { className: 'vdoc-city-pill' }, c)),
+        h('span', { className: 'vdoc-city-pill is-more' }, '等一二线主要城市')
+      ),
+      h(
+        'div',
+        { className: 'vdoc-rule-banner' },
+        h('span', { className: 'vdoc-rule-title' }, '执业保密与动态派诊说明'),
+        h('p', { className: 'vdoc-rule-text' }, data.rule || '')
+      ),
+      h(
+        'div',
+        { className: 'vdoc-grid' },
+        doctors.map((doc) =>
+          h(
+            'article',
+            { className: 'vdoc-card' },
+            h(
+              'div',
+              { className: 'vdoc-card-head' },
+              h('span', { className: 'vdoc-name' }, doc.name),
+              h('span', { className: 'vdoc-title' }, doc.title)
+            ),
+            h('div', { className: 'vdoc-resume' }, doc.resume),
+            h('div', { className: 'vdoc-cert' }, doc.cert),
+            h('p', { className: 'vdoc-spec' }, doc.specialty)
+          )
+        )
+      ),
+      h(
+        'div',
+        { className: 'hosp-modal-foot' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'buy-btn-primary',
+            onClick: () => {
+              closeAlipayModal();
+              navigateCategory('visiting');
+            }
+          },
+          `浏览上门项目与明码价目 (${getCategoryMeta('visiting').count} 项) ›`
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'buy-btn-secondary',
+            onClick: () => {
+              closeAlipayModal();
+              openSupportModal();
+            }
+          },
+          `发城市匹配同城上门医师 · ${WECHAT_ID}`
+        )
+      )
+    )
+  );
+  backdrop.classList.add('open');
+}
+
+function openNationalDoctorsModal() {
+  const modalCtx = prepareBackdropModal(true);
+  if (!modalCtx) return;
+  const { backdrop, body } = modalCtx;
+
+  const data = CATALOG.nationalDoctors || {};
+  const doctors = data.doctors || [];
+  const moreCities = data.moreCities || [];
+  const groups = ['ALL', '北京', '上海', '广州', '深圳', '杭州', '成渝', '宁汉'];
+  let activeGroup = 'ALL';
+
+  const filterBarMount = h('div', { className: 'hosp-filter-bar ndoc-filter-bar' });
+  const gridMount = h('div', { className: 'ndoc-grid' });
+
+  function renderList() {
+    mount(
+      filterBarMount,
+      groups.map((g) => {
+        const count = g === 'ALL' ? doctors.length : doctors.filter((d) => d.group === g).length;
+        const label = g === 'ALL' ? `全部节选 (${count}+)` : `${g} (${count})`;
+        return h(
+          'button',
+          {
+            type: 'button',
+            className: `hosp-filter-chip ${activeGroup === g ? 'active' : ''}`,
+            onClick: () => {
+              activeGroup = g;
+              renderList();
+            }
+          },
+          label
+        );
+      }),
+      h('span', { className: 'ndoc-filter-more' }, '+ 其余 19 省市未尽录…')
+    );
+
+    const visibleDocs = activeGroup === 'ALL'
+      ? doctors
+      : doctors.filter((d) => d.group === activeGroup);
+
+    mount(
+      gridMount,
+      visibleDocs.map((doc) =>
+        h(
+          'article',
+          { className: 'ndoc-card' },
+          h(
+            'div',
+            { className: 'ndoc-card-top' },
+            h(
+              'div',
+              { className: 'ndoc-card-id' },
+              h('span', { className: 'ndoc-city-badge' }, doc.city),
+              h('span', { className: 'ndoc-name' }, doc.name)
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'partner-copy-addr',
+                onClick: () =>
+                  copyText(
+                    `【AURA 素白医美 · 全国名医档期咨询】\n意向城市：${doc.city}\n意向医院：${doc.hospital}\n意向医生：${doc.name}（${doc.title}）\n顾问微信：${WECHAT_ID}`,
+                    `已复制 ${doc.name} 预约与顾问微信`
+                  )
+              },
+              '问档期'
+            )
+          ),
+          h('div', { className: 'ndoc-title-hosp' }, `${doc.title} · ${doc.hospital}`),
+          h('p', { className: 'ndoc-spec' }, doc.specialty)
+        )
+      )
+    );
+  }
+
+  renderList();
+
+  mount(
+    body,
+    h(
+      'div',
+      { className: 'hosp-modal-wrap' },
+      h(
+        'div',
+        { className: 'hosp-modal-head' },
+        h('span', { className: 'partner-dossier-badge' }, data.totalLabel || '全国 645 家合作院所 · 2,800+ 位在职名医'),
+        h('h3', { className: 'partner-dossier-title' }, '全国知名医生（仅节选 36 位代表）'),
+        h('p', { className: 'hosp-modal-sub' }, '覆盖北京、上海、广州、深圳、杭州、成都、重庆、南京、武汉等核心名医，645 家合作院所全院专家皆可预约享团购再低 10%+。')
+      ),
+      filterBarMount,
+      gridMount,
+      h(
+        'div',
+        { className: 'ndoc-overflow-more' },
+        h(
+          'div',
+          { className: 'ndoc-fade-preview', 'aria-hidden': 'true' },
+          h('div', { className: 'ndoc-ghost-card' }, '西安 · 郭树忠 / 卢涛 · 西安国医整形医院'),
+          h('div', { className: 'ndoc-ghost-card' }, '长沙 · 周巍 / 肖征刚 · 长沙雅美 / 美莱')
+        ),
+        h('div', { className: 'ndoc-overflow-badge' }, '篇幅所限 · 名医库持续展开'),
+        h('p', { className: 'ndoc-overflow-note' }, data.overflowNote || ''),
+        h(
+          'div',
+          { className: 'ndoc-more-cities' },
+          `未完全列出城市：${moreCities.join(' · ')} 等全国 28 省市 645 家合作院所（有指定医生可直接发名字给顾问微信 ${WECHAT_ID} 查档期与折后价）`
+        )
+      ),
+      h(
+        'div',
+        { className: 'hosp-modal-foot' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'buy-btn-primary',
+            onClick: () => {
+              closeAlipayModal();
+              navigateCategory('partners');
+            }
+          },
+          '浏览全国 645 家合作院所 ›'
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'buy-btn-secondary',
+            onClick: () => {
+              closeAlipayModal();
+              openSupportModal();
+            }
+          },
+          `发医生名字查折后价 · ${WECHAT_ID}`
+        )
+      )
+    )
+  );
+  backdrop.classList.add('open');
 }
 
 function renderPartnersCategoryView(root, meta) {
@@ -4395,6 +4797,9 @@ window.StoreApp = {
   openAlipayModal,
   closeAlipayModal,
   openPartnerModal,
+  openCategoryHospitalsModal,
+  openVisitingDoctorsModal,
+  openNationalDoctorsModal,
   navigateHome,
   navigateCategory,
   navigateProduct,
