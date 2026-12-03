@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
+  <defs>
+    <linearGradient id="porc150" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f2f2f7"/>
+      <stop offset="100%" stop-color="#dfe1e8"/>
+    </linearGradient>
+    <linearGradient id="porcDark150" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eceef2"/>
+      <stop offset="100%" stop-color="#cfd3dc"/>
+    </linearGradient>
+    <radialGradient id="zoneGlow150" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassVial150" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#f5f5f7"/>
+      <stop offset="76%" stop-color="#e5e7ed"/>
+      <stop offset="100%" stop-color="#d2d2d7"/>
+    </linearGradient>
+    <marker id="arr150" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
+    </marker>
+    <marker id="arrInk150" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
+    </marker>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif">
+  
+        <g><rect x="132" y="136" width="32" height="58" rx="10" fill="url(#porc150)" stroke="#1d1d1f" stroke-width="1.6"/><path d="M 134 142 Q 148 136 162 142 L 162 188 Q 148 194 134 188 Z" stroke="#0071e3" stroke-opacity="0.7" stroke-width="1.8" fill="url(#zoneGlow150)"/><rect x="172" y="136" width="32" height="58" rx="10" fill="url(#porc150)" stroke="#1d1d1f" stroke-width="1.6"/><path d="M 174 142 Q 188 136 202 142 L 202 188 Q 188 194 174 188 Z" stroke="#0071e3" stroke-opacity="0.7" stroke-width="1.8" fill="url(#zoneGlow150)"/><rect x="212" y="136" width="32" height="58" rx="10" fill="url(#porc150)" stroke="#1d1d1f" stroke-width="1.6"/><path d="M 214 142 Q 228 136 242 142 L 242 188 Q 228 194 214 188 Z" stroke="#0071e3" stroke-opacity="0.7" stroke-width="1.8" fill="url(#zoneGlow150)"/><rect x="256" y="136" width="32" height="58" rx="10" fill="url(#porc150)" stroke="#1d1d1f" stroke-width="1.6"/><path d="M 258 142 Q 272 136 286 142 L 286 188 Q 272 194 258 188 Z" stroke="#0071e3" stroke-opacity="0.7" stroke-width="1.8" fill="url(#zoneGlow150)"/><rect x="296" y="136" width="32" height="58" rx="10" fill="url(#porc150)" stroke="#1d1d1f" stroke-width="1.6"/><path d="M 298 142 Q 312 136 326 142 L 326 188 Q 312 194 298 188 Z" stroke="#0071e3" stroke-opacity="0.7" stroke-width="1.8" fill="url(#zoneGlow150)"/><rect x="336" y="136" width="32" height="58" rx="10" fill="url(#porc150)" stroke="#1d1d1f" stroke-width="1.6"/><path d="M 338 142 Q 352 136 366 142 L 366 188 Q 352 194 338 188 Z" stroke="#0071e3" stroke-opacity="0.7" stroke-width="1.8" fill="url(#zoneGlow150)"/><path d="M 136 228 Q 250 248 364 228" stroke="#0071e3" stroke-width="2.2" marker-end="url(#arr150)"/>
+          
+    <g>
+      <text x="406" y="166" text-anchor="start" font-size="14" font-weight="600" fill="#0071e3" letter-spacing="0.2">隐适美(初级)</text>
+      <text x="406" y="186" text-anchor="start" font-size="11.5" font-weight="400" fill="#515154">3D精准力学排齐 · 全含耗材</text>
+    </g>
+        </g>
+    <g>
+      <line x1="64" y1="392" x2="576" y2="392" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <circle cx="72" cy="414" r="3.5" fill="#0071e3"/>
+      <text x="86" y="418" font-size="12.5" font-weight="600" fill="#1d1d1f">全口上下牙弓排列与咬合关系</text>
+      <text x="576" y="418" text-anchor="end" font-size="12" fill="#86868b" letter-spacing="0.3">一口价 ¥22,550</text>
+    </g>
+  </g>
+</svg>

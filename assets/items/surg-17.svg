@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
+  <defs>
+    <linearGradient id="porc17" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f2f2f7"/>
+      <stop offset="100%" stop-color="#dfe1e8"/>
+    </linearGradient>
+    <linearGradient id="porcDark17" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eceef2"/>
+      <stop offset="100%" stop-color="#cfd3dc"/>
+    </linearGradient>
+    <radialGradient id="zoneGlow17" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassVial17" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#f5f5f7"/>
+      <stop offset="76%" stop-color="#e5e7ed"/>
+      <stop offset="100%" stop-color="#d2d2d7"/>
+    </linearGradient>
+    <marker id="arr17" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
+    </marker>
+    <marker id="arrInk17" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
+    </marker>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif">
+  
+    <g>
+      <!-- Brow arch -->
+      <path d="M 118 112 Q 255 68 418 96 Q 452 104 472 118" stroke="#1d1d1f" stroke-opacity="0.32" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Porcelain orbital contour -->
+      <ellipse cx="290" cy="196" rx="168" ry="86" fill="url(#porc17)" opacity="0.72"/>
+      <!-- Upper lid & lower lid contour -->
+      <path d="M 154 202 Q 245 148 345 162 Q 400 172 426 198 Q 372 232 284 234 Q 204 232 154 202 Z" fill="#fbfaf7" stroke="#1d1d1f" stroke-width="2"/>
+      <!-- Iris & pupil -->
+      <circle cx="292" cy="194" r="36" fill="url(#porcDark17)" stroke="#1d1d1f" stroke-width="1.6"/>
+      <circle cx="292" cy="194" r="16" fill="#1d1d1f" fill-opacity="0.82"/>
+      <circle cx="304" cy="182" r="5" fill="#ffffff"/>
+      <!-- Lower lid subtle crease -->
+      <path d="M 164 214 Q 285 248 418 210" stroke="#1d1d1f" stroke-opacity="0.24" stroke-width="1.2"/>
+    </g>
+            <path d="M 180 242 Q 286 266 404 228" stroke="#0071e3" stroke-width="3"/>
+            <line x1="250" y1="268" x2="250" y2="246" stroke="#0071e3" stroke-width="2.2" marker-end="url(#arr17)"/>
+            <line x1="316" y1="264" x2="316" y2="244" stroke="#0071e3" stroke-width="2.2" marker-end="url(#arr17)"/>
+            <text x="476" y="242" font-size="13" font-weight="600" fill="#0071e3">下睑张力支撑修复</text>
+            <text x="476" y="262" font-size="11" fill="#515154">矫正外翻退缩与凹陷不平</text>
+    <g>
+      <line x1="64" y1="392" x2="576" y2="392" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <circle cx="72" cy="414" r="3.5" fill="#0071e3"/>
+      <text x="86" y="418" font-size="12.5" font-weight="600" fill="#1d1d1f">下睑缘复位支撑区</text>
+      <text x="576" y="418" text-anchor="end" font-size="12" fill="#86868b" letter-spacing="0.3">眼袋修复术</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
+  <defs>
+    <linearGradient id="porc107" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f2f2f7"/>
+      <stop offset="100%" stop-color="#dfe1e8"/>
+    </linearGradient>
+    <linearGradient id="porcDark107" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eceef2"/>
+      <stop offset="100%" stop-color="#cfd3dc"/>
+    </linearGradient>
+    <radialGradient id="zoneGlow107" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassVial107" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#f5f5f7"/>
+      <stop offset="76%" stop-color="#e5e7ed"/>
+      <stop offset="100%" stop-color="#d2d2d7"/>
+    </linearGradient>
+    <marker id="arr107" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
+    </marker>
+    <marker id="arrInk107" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
+    </marker>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif">
+  
+        <g>
+          <path d="M 260 76 C 318 76, 354 124, 352 186 C 350 248, 312 310, 260 320 C 208 310, 170 248, 168 186 C 166 124, 202 76, 260 76 Z" fill="url(#porc107)" stroke="#1d1d1f" stroke-width="1.8"/>
+          <path d="M 206 164 Q 224 152 242 164" stroke="#1d1d1f" stroke-width="1.5"/>
+          <path d="M 278 164 Q 296 152 314 164" stroke="#1d1d1f" stroke-width="1.5"/>
+          <path d="M 252 216 L 268 216" stroke="#1d1d1f" stroke-width="1.4"/>
+        </g>
+            <path d="M 200 148 Q 260 172 320 148" stroke="#515154" stroke-width="1.6" stroke-dasharray="4 3"/>
+            <line x1="194" y1="148" x2="178" y2="102" stroke="#0071e3" stroke-width="2.6" marker-end="url(#arr107)"/>
+            <line x1="326" y1="148" x2="342" y2="102" stroke="#0071e3" stroke-width="2.6" marker-end="url(#arr107)"/>
+            <line x1="214" y1="160" x2="196" y2="116" stroke="#6e6e73" stroke-width="2" stroke-dasharray="3 3" marker-end="url(#arr107)"/>
+            <line x1="306" y1="160" x2="324" y2="116" stroke="#6e6e73" stroke-width="2" stroke-dasharray="3 3" marker-end="url(#arr107)"/>
+    <g>
+      <text x="384" y="178" text-anchor="start" font-size="14" font-weight="600" fill="#0071e3" letter-spacing="0.2">额部除皱（内窥镜）</text>
+      <text x="384" y="198" text-anchor="start" font-size="11.5" font-weight="400" fill="#515154">多矢量向上深层提拉复位下垂脂肪垫并…</text>
+    </g>
+    <g>
+      <line x1="64" y1="392" x2="576" y2="392" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <circle cx="72" cy="414" r="3.5" fill="#0071e3"/>
+      <text x="86" y="418" font-size="12.5" font-weight="600" fill="#1d1d1f">SMAS 筋膜 / 骨膜浅层锚定点</text>
+      <text x="576" y="418" text-anchor="end" font-size="12" fill="#86868b" letter-spacing="0.3">额部除皱（内窥镜）</text>
+    </g>
+  </g>
+</svg>

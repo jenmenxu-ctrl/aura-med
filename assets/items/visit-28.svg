@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
+  <defs>
+    <linearGradient id="porc185" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f2f2f7"/>
+      <stop offset="100%" stop-color="#dfe1e8"/>
+    </linearGradient>
+    <linearGradient id="porcDark185" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eceef2"/>
+      <stop offset="100%" stop-color="#cfd3dc"/>
+    </linearGradient>
+    <radialGradient id="zoneGlow185" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassVial185" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#f5f5f7"/>
+      <stop offset="76%" stop-color="#e5e7ed"/>
+      <stop offset="100%" stop-color="#d2d2d7"/>
+    </linearGradient>
+    <marker id="arr185" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
+    </marker>
+    <marker id="arrInk185" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
+    </marker>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif">
+  
+        <g>
+          <!-- Clean pharmaceutical glass vial -->
+          <rect x="136" y="132" width="104" height="156" rx="14" fill="url(#glassVial185)" stroke="#1d1d1f" stroke-width="2"/>
+          <rect x="158" y="96" width="60" height="36" rx="5" fill="#0071e3"/>
+          <rect x="150" y="88" width="76" height="12" rx="4" fill="#6e6e73"/>
+          <!-- Brand Band Label -->
+          <rect x="136" y="164" width="104" height="86" fill="#fcfbf8" stroke="#1d1d1f" stroke-opacity="0.15" stroke-width="1"/>
+          <line x1="136" y1="164" x2="240" y2="164" stroke="#0071e3" stroke-width="3"/>
+          <text x="188" y="196" text-anchor="middle" font-size="13" font-weight="700" fill="#1d1d1f">美白针意大利7</text>
+          <text x="188" y="218" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0071e3">美白针意大利700w</text>
+          <text x="188" y="238" text-anchor="middle" font-size="9.5" fill="#86868b">原厂防伪验真</text>
+          <text x="188" y="318" text-anchor="middle" font-size="11.5" fill="#515154">单瓶独立封装</text>
+        </g>
+    <g>
+      <line x1="340" y1="88" x2="340" y2="344" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <text x="456" y="88" text-anchor="middle" font-size="11" font-weight="600" fill="#86868b" letter-spacing="1">TARGET ANATOMY</text>
+      <!-- Minimalist JECT anatomical face wireframe -->
+      <path d="M 456 106 C 500 106, 526 142, 524 192 C 522 238, 494 282, 456 290 C 418 282, 390 238, 388 192 C 386 142, 412 106, 456 106 Z" fill="url(#porc185)" stroke="#1d1d1f" stroke-width="1.6"/>
+      <path d="M 412 164 Q 426 156 440 164" stroke="#1d1d1f" stroke-width="1.3"/>
+      <path d="M 472 164 Q 486 156 500 164" stroke="#1d1d1f" stroke-width="1.3"/>
+      <path d="M 450 202 L 462 202" stroke="#1d1d1f" stroke-opacity="0.5" stroke-width="1.2"/>
+      <path d="M 438 240 Q 456 246 474 240" stroke="#1d1d1f" stroke-width="1.4"/>
+      <ellipse cx="456" cy="196" rx="42" ry="52" fill="url(#zoneGlow185)" stroke="#0071e3" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="456" y="322" text-anchor="middle" font-size="13" font-weight="600" fill="#0071e3">靶区：全身美白 / 面部祛斑提亮</text>
+      <text x="456" y="344" text-anchor="middle" font-size="12" fill="#515154">层次：表皮 / 浅真皮层</text>
+    </g>
+    <g>
+      <line x1="64" y1="392" x2="576" y2="392" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <circle cx="72" cy="414" r="3.5" fill="#0071e3"/>
+      <text x="86" y="418" font-size="12.5" font-weight="600" fill="#1d1d1f">美白针意大利700w（全身白）</text>
+      <text x="576" y="418" text-anchor="end" font-size="12" fill="#86868b" letter-spacing="0.3">中胚层水光与肌底修护 · ¥880</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+.DS_Store
+scripts/
+server.mjs
+vendor/
+assets/hospitals/
+assets/med/
+assets/studio/
+assets/*.png

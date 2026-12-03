@@ -1,0 +1,4137 @@
+import { CATALOG } from '../data/catalog.js';
+
+const WECHAT_ID = CATALOG.brand.wechat || 'xjm666777999';
+const BAG_STORAGE_KEY = 'epure_med_bag_v1';
+
+// ==================== 极简支付宝付款规则引擎 ====================
+function computePaymentPlan(totalAmount, categories = [], preferredMode = 'deposit') {
+  const total = Math.max(0, Number((Number(totalAmount) || 0).toFixed(2)));
+  const cats = [...new Set(categories.filter(Boolean))];
+  const isHospital = cats.some((c) => c !== 'visiting');
+  const tailWhere = isHospital ? '医院体检前付' : '施术前付';
+
+  if (total === 0) {
+    return {
+      mode: 'free',
+      total: 0,
+      payNow: 0,
+      balance: 0,
+      isHospital,
+      tailWhere: '',
+      actionLabel: '免费预约',
+      balanceNotice: ''
+    };
+  }
+  if (total > 2000 && preferredMode === 'deposit') {
+    const balance = Number((total - 2000).toFixed(2));
+    return {
+      mode: 'deposit',
+      total,
+      payNow: 2000,
+      balance,
+      isHospital,
+      tailWhere,
+      actionLabel: '付款',
+      balanceNotice: `定金 ¥2,000 · 尾款 ${formatPrice(balance)} ${tailWhere}`
+    };
+  }
+  return {
+    mode: 'full',
+    total,
+    payNow: total,
+    balance: 0,
+    isHospital,
+    tailWhere,
+    actionLabel: '付款',
+    balanceNotice: ''
+  };
+}
+
+// 5 个分馆与全站统一 Apple 纯白灰蓝交互色板
+const CATEGORY_THEME = {
+  surgery: {
+    accent: '#1d1d1f',
+    pills: ['#1d1d1f', '#515154', '#86868b', '#e5e5ea'],
+    enTitle: '01 · SCULPTING',
+    stages: ['术前美学测量', '微创精细剥离', '无张力分层缝合']
+  },
+  dental: {
+    accent: '#1d1d1f',
+    pills: ['#1d1d1f', '#515154', '#86868b', '#f2f2f7'],
+    enTitle: '02 · DENTISTRY',
+    stages: ['口扫数字取模', '微米级全瓷贴合', '长期咬合稳定性']
+  },
+  visiting: {
+    accent: '#1d1d1f',
+    pills: ['#1d1d1f', '#515154', '#86868b', '#f2f2f7'],
+    enTitle: '03 · PRIVATE CARE',
+    stages: ['执业医师亲临', '原厂药品核验', '术后一对一随访']
+  },
+  dermatology: {
+    accent: '#1d1d1f',
+    pills: ['#1d1d1f', '#515154', '#86868b', '#e5e5ea'],
+    enTitle: '04 · DERMATOLOGY',
+    stages: ['表皮光热调控', '中胚层复配滋养', '筋膜层胶原新生']
+  },
+  bone: {
+    accent: '#1d1d1f',
+    pills: ['#1d1d1f', '#515154', '#86868b', '#e5e5ea'],
+    enTitle: '05 · CONTOUR',
+    stages: ['3D-CT 骨相建模', '内窥镜精准截骨', '软组织同步防垂']
+  }
+};
+
+// 从价格说明中解析 GSD 双选年卡价
+function parseGsdTier(item) {
+  if (!item?.priceDisplay) return null;
+  const m = item.priceDisplay.match(/¥([\d,.]+)\/次\s*·\s*¥([\d,.]+)\/年/);
+  if (!m) return null;
+  const single = Number(m[1].replace(/,/g, ''));
+  const annual = Number(m[2].replace(/,/g, ''));
+  if (!Number.isFinite(single) || !Number.isFinite(annual)) return null;
+  return { single, annual };
+}
+
+function formatPrice(val) {
+  if (val === 0) return '¥0 礼遇体验';
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return '¥0';
+  const num = Number(val);
+  if (Number.isInteger(num)) {
+    return `¥${num.toLocaleString('en-US')}`;
+  }
+  const fixed = Number(num.toFixed(2));
+  const [intPart, decPart] = String(fixed).split('.');
+  return `¥${Number(intPart).toLocaleString('en-US')}${decPart ? '.' + decPart : ''}`;
+}
+
+function formatItemBadgePrice(item) {
+  if (!item) return '';
+  if (item.priceDisplay) return item.priceDisplay;
+  if (item.category === 'bone') return `${formatPrice(item.price)} 起`;
+  return formatPrice(item.price);
+}
+
+// ==================== 安全 DOM 构建器 ====================
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  if (props) {
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'className') el.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k.startsWith('on') && typeof v === 'function') {
+        el.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (k === 'dataset' && typeof v === 'object') {
+        for (const [dk, dv] of Object.entries(v)) el.dataset[dk] = dv;
+      } else if (k === 'value') {
+        el.value = v;
+      } else {
+        el.setAttribute(k, v === true ? '' : String(v));
+      }
+    }
+  }
+  const append = (item) => {
+    if (item === null || item === undefined || item === false) return;
+    if (Array.isArray(item)) item.forEach(append);
+    else if (item instanceof Node) el.appendChild(item);
+    else el.appendChild(document.createTextNode(String(item)));
+  };
+  children.forEach(append);
+  return el;
+}
+
+function mount(target, ...nodes) {
+  if (!target) return;
+  target.replaceChildren();
+  const append = (item) => {
+    if (item === null || item === undefined || item === false) return;
+    if (Array.isArray(item)) item.forEach(append);
+    else if (item instanceof Node) target.appendChild(item);
+    else target.appendChild(document.createTextNode(String(item)));
+  };
+  nodes.forEach(append);
+}
+
+function svgEl(tag, attrs = {}, children = []) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    node.setAttribute(k, String(v));
+  }
+  children.forEach((c) => c && node.appendChild(c));
+  return node;
+}
+
+// ==================== 全局状态与运行时 ====================
+const state = {
+  route: { view: 'home', param: '' },
+  activeFlyout: null,
+  shopCategory: 'ALL',
+  shopSubcat: 'ALL',
+  shopSearch: '',
+  partnerCity: 'ALL',
+  partnerInitialSearch: '',
+  bag: loadBag(),
+  buyConfig: {
+    itemId: '',
+    directorId: 'jing',
+    tier: 'single',
+    payMode: 'deposit',
+    quantity: 1,
+    note: '',
+    slideIndex: 0,
+    anesthesia: 'local',
+    consumables: {},
+    comboItemIds: [],
+    otherConsumablesOpen: false
+  },
+  productDarkMode: false,
+  productPhaseOffset: 0,
+  productArchTab: 0
+};
+
+const runtime = {
+  flyoutOpenTimer: 0,
+  flyoutCloseTimer: 0,
+  activeNavMenuKey: '',
+  revealObserver: null,
+  scrollTicking: false,
+  chromaticMorphUpdater: null,
+  waveFrameId: 0,
+  waveElements: [],
+  cardStackTimer: 0,
+  toastTimer: 0,
+  selectionTimer: 0
+};
+
+function loadBag() {
+  try {
+    const raw = localStorage.getItem(BAG_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveBag() {
+  try {
+    localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(state.bag));
+  } catch (_) {}
+  updateBagBadge();
+  if (state.activeFlyout === 'bag') renderBagFlyoutContent();
+}
+
+function getCategoryMeta(catKey) {
+  return CATALOG.categories.find((c) => c.key === catKey) || CATALOG.categories[0];
+}
+
+function getItemsByCategory(catKey) {
+  if (!catKey || catKey === 'ALL') return CATALOG.items;
+  return CATALOG.items.filter((x) => x.category === catKey);
+}
+
+function findItemById(id) {
+  return CATALOG.items.find((x) => x.id === id) || CATALOG.items[0];
+}
+
+function findDirectorById(id) {
+  return CATALOG.directors.find((d) => d.id === id) || CATALOG.directors[0];
+}
+
+function getConfiguredUnitPrices(item, config = {}) {
+  if (item.category === 'bone' && item.directorPrices) {
+    const dId = config.directorId || 'jing';
+    const dp = item.directorPrices[dId] || { origPrice: item.origPrice, price: item.price };
+    return {
+      unitPrice: dp.price,
+      origPrice: dp.origPrice,
+      specLabel: `${findDirectorById(dId).name} 院长 · 5折专享`
+    };
+  }
+  const gsd = parseGsdTier(item);
+  if (gsd) {
+    const isAnnual = config.tier === 'annual';
+    return {
+      unitPrice: isAnnual ? gsd.annual : gsd.single,
+      origPrice: null,
+      specLabel: isAnnual ? '全年畅享年卡' : '单次标准疗程'
+    };
+  }
+  return {
+    unitPrice: item.price,
+    origPrice: null,
+    specLabel: item.priceNote ? `${item.unit}（${item.priceNote}）` : item.unit
+  };
+}
+
+function findConsumableById(cid) {
+  const groups = CATALOG.consumables || [];
+  for (const g of groups) {
+    const found = (g.items || []).find((x) => x.id === cid);
+    if (found) return { ...found, groupKey: g.key, groupLabel: g.label, groupMode: g.mode || 'multi' };
+  }
+  return null;
+}
+
+function getAnesthesiaFee(mode) {
+  const fees = CATALOG.anesthesiaFees || { local: 380, general: 1980, none: 0 };
+  return Number(fees[mode] || 0);
+}
+
+function serializeConsumablesKey(map = {}) {
+  return Object.entries(map)
+    .filter(([, q]) => Number(q) > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, q]) => `${id}:${Math.round(Number(q))}`)
+    .join(',');
+}
+
+function serializeComboIdsKey(ids = []) {
+  return [...new Set((ids || []).filter(Boolean))].sort().join(',');
+}
+
+function isQuantitySelectableItem(item) {
+  if (!item) return true;
+  if (item.category === 'bone') return false;
+  if (item.category === 'surgery' && item.anesthesia !== 'none') return false;
+  return true;
+}
+
+function computeEyeComboPrice(eyeItems) {
+  const unique = [];
+  const seen = new Set();
+  for (const it of eyeItems || []) {
+    if (!it || !it.id || seen.has(it.id)) continue;
+    seen.add(it.id);
+    unique.push(it);
+  }
+  const n = unique.length;
+  const rawSum = Number(unique.reduce((s, x) => s + Number(x.price || 0), 0).toFixed(2));
+  if (n < 2) {
+    return { items: unique, count: n, rawSum, finalTotal: rawSum, saved: 0 };
+  }
+  const tiers = CATALOG.eyeComboTiers || { 2: 2750, 3: 3625, 4: 4500, 5: 5375, 6: 6250 };
+  const capped = Math.min(6, n);
+  let tierPrice = Number(tiers[String(capped)] || rawSum);
+  if (n > 6) {
+    tierPrice = Number((tierPrice + (n - 6) * 875).toFixed(2));
+  }
+  const finalTotal = Math.min(rawSum, tierPrice);
+  const saved = Number(Math.max(0, rawSum - finalTotal).toFixed(2));
+  return { items: unique, count: n, rawSum, finalTotal, saved };
+}
+
+function computeExtrasBreakdown(item, config = {}) {
+  const { unitPrice, origPrice, specLabel } = getConfiguredUnitPrices(item, config);
+  const qty = isQuantitySelectableItem(item) ? Math.max(1, Number(config.quantity) || 1) : 1;
+
+  if (item.category !== 'surgery') {
+    const baseTotal = Number((unitPrice * qty).toFixed(2));
+    return {
+      baseUnit: unitPrice,
+      rawBaseTotal: baseTotal,
+      baseTotal,
+      origPrice,
+      specLabel,
+      comboItems: [],
+      eyeComboSaved: 0,
+      anesMode: 'none',
+      anesLabel: '',
+      anesFee: 0,
+      consumableLines: [],
+      consumablesTotal: 0,
+      itemsOnlyTotal: baseTotal,
+      grandTotal: baseTotal,
+      fullSpecLabel: specLabel
+    };
+  }
+
+  let rawBaseTotal = Number((unitPrice * qty).toFixed(2));
+  let baseTotal = rawBaseTotal;
+  let comboItems = [];
+  let eyeComboSaved = 0;
+
+  if (item.eyeComboEligible) {
+    const candidateItems = [item];
+    const seen = new Set([item.id]);
+    for (const cid of config.comboItemIds || []) {
+      if (!cid || seen.has(cid)) continue;
+      if ((cid === 'surg-1' && seen.has('surg-2')) || (cid === 'surg-2' && seen.has('surg-1'))) continue;
+      const cItem = CATALOG.items.find((x) => x.id === cid);
+      if (cItem && cItem.eyeComboEligible) {
+        seen.add(cid);
+        candidateItems.push(cItem);
+      }
+    }
+    if (candidateItems.length >= 2) {
+      const comboRes = computeEyeComboPrice(candidateItems);
+      comboItems = comboRes.items;
+      rawBaseTotal = comboRes.rawSum;
+      baseTotal = comboRes.finalTotal;
+      eyeComboSaved = comboRes.saved;
+    } else {
+      comboItems = [item];
+    }
+  }
+
+  const defaultAnes = item.anesthesia || 'local';
+  const anesMode = defaultAnes === 'none'
+    ? 'none'
+    : (config.anesthesia && config.anesthesia !== 'none' ? config.anesthesia : defaultAnes);
+  const anesFee = getAnesthesiaFee(anesMode);
+  const anesLabel = anesMode === 'general'
+    ? '全麻 · 体检与杂费'
+    : anesMode === 'local'
+      ? '局麻 · 体检与杂费'
+      : '';
+
+  const consumableLines = [];
+  for (const [cid, rawQty] of Object.entries(config.consumables || {})) {
+    const nQty = Number(rawQty) || 0;
+    if (nQty <= 0) continue;
+    const sku = findConsumableById(cid);
+    if (!sku) continue;
+    const q = sku.qtySelectable ? Math.max(1, Math.round(nQty)) : 1;
+    const lineTotal = Number((sku.price * q).toFixed(2));
+    consumableLines.push({
+      id: cid,
+      name: sku.name,
+      unit: sku.unit || '套',
+      price: sku.price,
+      qty: q,
+      qtySelectable: Boolean(sku.qtySelectable),
+      lineTotal
+    });
+  }
+
+  const consumablesTotal = Number(consumableLines.reduce((s, r) => s + r.lineTotal, 0).toFixed(2));
+  const itemsOnlyTotal = Number((baseTotal + consumablesTotal).toFixed(2));
+  const grandTotal = Number((itemsOnlyTotal + anesFee).toFixed(2));
+
+  const specParts = [];
+  if (comboItems.length > 1) {
+    specParts.push(`含${comboItems.slice(1).map((x) => x.comboShortName || x.name).join('、')}`);
+  }
+  if (consumableLines.length) {
+    specParts.push(consumableLines.map((c) => `${c.name}${c.qty > 1 ? `×${c.qty}${c.unit}` : ''}`).join('、'));
+  }
+  if (anesMode === 'local') specParts.push('局麻 ¥380');
+  else if (anesMode === 'general') specParts.push('全麻 ¥1,980');
+
+  return {
+    baseUnit: unitPrice,
+    rawBaseTotal,
+    baseTotal,
+    origPrice,
+    specLabel,
+    comboItems,
+    eyeComboSaved,
+    anesMode,
+    anesLabel,
+    anesFee,
+    consumableLines,
+    consumablesTotal,
+    itemsOnlyTotal,
+    grandTotal,
+    fullSpecLabel: specParts.length ? specParts.join(' · ') : (item.unit || '次')
+  };
+}
+
+function updateBagBadge() {
+  const count = state.bag.reduce((sum, x) => sum + (x.quantity || 1), 0);
+  const badge = document.getElementById('bagCountBadge');
+  if (badge) {
+    badge.textContent = String(count);
+    badge.dataset.count = String(count);
+  }
+}
+
+// ==================== UI 4.0 微机械引擎 (零廉价霓虹) ====================
+
+// 6. 可变字体字重光波：逐字符 span 驱动 220..860 连续呼吸
+function createWeightWaveNode(text, extraClass = '') {
+  const wrap = h('span', { className: `mm-weight-wave ${extraClass}`.trim(), 'aria-label': text });
+  const chars = [...text];
+  const spans = chars.map((ch, i) => {
+    const s = h('span', { className: 'mm-wave-char', dataset: { wi: String(i) } }, ch === ' ' ? '\u00A0' : ch);
+    wrap.appendChild(s);
+    return s;
+  });
+  runtime.waveElements.push(spans);
+  return wrap;
+}
+
+function ensureWaveLoop() {
+  if (runtime.waveFrameId) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick = (now) => {
+    runtime.waveElements = runtime.waveElements.filter((spans) => spans[0]?.isConnected);
+    if (!runtime.waveElements.length) {
+      runtime.waveFrameId = 0;
+      return;
+    }
+    const phase = reduced ? 0 : (now * 0.0022);
+    for (const spans of runtime.waveElements) {
+      const len = spans.length || 1;
+      const center = ((phase % 6.283) / 6.283) * (len + 4) - 2;
+      for (let i = 0; i < len; i += 1) {
+        const d = i - center;
+        const g = Math.exp(-(d * d) / 4.2);
+        const wght = Math.round(240 + g * 620);
+        const op = (0.48 + g * 0.52).toFixed(2);
+        spans[i].style.setProperty('--wght', String(wght));
+        spans[i].style.setProperty('--wop', op);
+      }
+    }
+    if (!reduced) {
+      runtime.waveFrameId = requestAnimationFrame(tick);
+    }
+  };
+  runtime.waveFrameId = requestAnimationFrame(tick);
+}
+
+// 2. 机械 3D 翻页牌：每格拆分为上下静态层 + 0-50%/50-100% 翻转层
+function buildSplitFlapCells(text, prevText = '', compact = false, variantClass = '') {
+  const chars = [...String(text)];
+  const prevChars = [...String(prevText || text)];
+  return h(
+    'div',
+    { className: 'mm-split-flap-row' },
+    chars.map((ch, idx) => {
+      const oldCh = prevChars[idx] ?? ch;
+      const isSep = ch === ',' || ch === '.' || ch === '¥' || ch === ' ';
+      if (isSep) {
+        return h('span', { className: `mm-flap-cell is-sep ${compact ? 'compact' : ''}` }, ch === ' ' ? '' : ch);
+      }
+      const changed = oldCh !== ch;
+      const delayMs = Math.min(idx, 7) * 70;
+      return h(
+        'span',
+        { className: `mm-flap-cell ${compact ? 'compact' : ''} ${variantClass}`.trim(), 'aria-hidden': 'true' },
+        h('span', { className: 'mm-flap-half mm-flap-top' }, h('span', null, ch)),
+        h('span', { className: 'mm-flap-half mm-flap-bottom' }, h('span', null, changed ? oldCh : ch)),
+        changed
+          ? h('span', { className: 'mm-flap-half mm-flap-flip-top', style: { animationDelay: `${delayMs}ms` } }, h('span', null, oldCh))
+          : null,
+        changed
+          ? h('span', { className: 'mm-flap-half mm-flap-flip-bottom', style: { animationDelay: `${delayMs + 180}ms` } }, h('span', null, ch))
+          : null,
+        h('span', { className: 'mm-flap-seam' })
+      );
+    })
+  );
+}
+
+// 4. 上下文选区悬浮胶囊 (Contextual Selection Floating Pill)
+function initSelectionPill() {
+  const pill = document.getElementById('appleSelectionPill');
+  const copyBtn = document.getElementById('selCopyBtn');
+  const consultBtn = document.getElementById('selConsultBtn');
+  if (!pill || !copyBtn || !consultBtn) return;
+
+  let activeSelectedText = '';
+
+  const hidePill = () => {
+    pill.classList.remove('open');
+  };
+
+  const updatePill = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      hidePill();
+      return;
+    }
+    const text = sel.toString().trim();
+    if (text.length < 2) {
+      hidePill();
+      return;
+    }
+    const root = document.getElementById('appleViewRoot');
+    const anchorNode = sel.anchorNode;
+    if (!root || !anchorNode || !root.contains(anchorNode)) {
+      hidePill();
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) {
+      hidePill();
+      return;
+    }
+    activeSelectedText = text;
+    const midX = Math.max(110, Math.min(window.innerWidth - 110, rect.left + rect.width / 2));
+    const topY = Math.max(58, rect.top - 42);
+    pill.style.left = `${Math.round(midX)}px`;
+    pill.style.top = `${Math.round(topY)}px`;
+    pill.classList.add('open');
+  };
+
+  document.addEventListener('mouseup', () => {
+    clearTimeout(runtime.selectionTimer);
+    runtime.selectionTimer = setTimeout(updatePill, 20);
+  });
+  document.addEventListener('keyup', () => {
+    clearTimeout(runtime.selectionTimer);
+    runtime.selectionTimer = setTimeout(updatePill, 40);
+  });
+  document.addEventListener('scroll', hidePill, { passive: true });
+  document.addEventListener('mousedown', (ev) => {
+    if (!pill.contains(ev.target)) hidePill();
+  });
+
+  copyBtn.addEventListener('click', () => {
+    if (!activeSelectedText) return;
+    copyText(activeSelectedText, '已复制选中项目报价文字');
+    hidePill();
+    window.getSelection()?.removeAllRanges();
+  });
+  consultBtn.addEventListener('click', () => {
+    const payload = `咨询 AURA 素白医美项目：「${activeSelectedText}」\n顾问微信：${WECHAT_ID}`;
+    copyText(payload, `已复制所选项目与微信 ${WECHAT_ID}`);
+    hidePill();
+    window.getSelection()?.removeAllRanges();
+  });
+}
+
+// ==================== 全局工具：Toast / 复制 / 显影 / 阻尼视差 ====================
+function showToast(msg) {
+  const el = document.getElementById('appleToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(runtime.toastTimer);
+  runtime.toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function copyText(text, successMsg = '已复制') {
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (_) {}
+    showToast(successMsg);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
+  }
+}
+
+function observeReveals(rootEl) {
+  if (runtime.revealObserver) {
+    runtime.revealObserver.disconnect();
+    runtime.revealObserver = null;
+  }
+  const scope = rootEl || document;
+  const targets = scope.querySelectorAll('[data-reveal], [data-wipe]');
+  if (!targets.length) return;
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    targets.forEach((el) => el.classList.add('is-visible'));
+    return;
+  }
+  const vh = window.innerHeight || 800;
+  runtime.revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          runtime.revealObserver?.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0, rootMargin: '0px 0px -10px 0px' }
+  );
+  targets.forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top < vh * 0.96) el.classList.add('is-visible');
+    else runtime.revealObserver.observe(el);
+  });
+}
+
+function attachHeroButtonMagnetism() {
+  if (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('#viewHome .apple-pill-solid, #viewHome .apple-pill-outline').forEach((btn) => {
+    if (btn.dataset.magnetBound === '1') return;
+    btn.dataset.magnetBound = '1';
+    btn.addEventListener('pointermove', (ev) => {
+      const rect = btn.getBoundingClientRect();
+      const dx = (ev.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+      const dy = (ev.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+      btn.style.transform = `translate3d(${(dx * 3.5).toFixed(2)}px, ${(dy * 2.5).toFixed(2)}px, 0)`;
+    });
+    btn.addEventListener('pointerleave', () => {
+      btn.style.transform = '';
+    });
+  });
+}
+
+function updateHomeFocalDock() {
+  const dock = document.getElementById('homeFocalNav');
+  if (!dock) return;
+  const active = state.route.view === 'home';
+  dock.classList.toggle('active', active);
+  if (!active) return;
+
+  const sections = [...document.querySelectorAll('#viewHome .wabi-chapter')];
+  if (!sections.length) return;
+  const vh = window.innerHeight || 800;
+  let activeIdx = 0;
+  let bestDist = Infinity;
+  sections.forEach((sec, idx) => {
+    const r = sec.getBoundingClientRect();
+    const d = Math.abs(r.top + r.height * 0.45 - vh * 0.48);
+    if (d < bestDist) {
+      bestDist = d;
+      activeIdx = idx;
+    }
+  });
+
+  dock.querySelectorAll('.home-focal-readout button').forEach((btn, i) => {
+    btn.classList.toggle('is-current', i === activeIdx);
+  });
+
+  const ticks = [...dock.querySelectorAll('.home-focal-tick')];
+  if (!ticks.length) return;
+  const centerIdx = (activeIdx / Math.max(1, sections.length - 1)) * (ticks.length - 1);
+  ticks.forEach((tk, idx) => {
+    const dist = Math.abs(idx - centerIdx);
+    const g = Math.exp(-(dist * dist) / 10);
+    tk.style.height = `${Math.round(5 + g * 13)}px`;
+    tk.style.backgroundColor = dist < 2.4 ? '#1c1c1a' : 'rgba(28, 28, 26, 0.34)';
+    tk.style.opacity = (0.35 + g * 0.65).toFixed(2);
+  });
+}
+
+function updateHomeScrollParallax() {
+  if (state.route.view !== 'home') return;
+  updateHomeFocalDock();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const vh = window.innerHeight || 800;
+  document.querySelectorAll('#viewHome .wabi-hero-figure img').forEach((img) => {
+    const rect = img.getBoundingClientRect();
+    if (rect.bottom < -60 || rect.top > vh + 60) return;
+    const progress = (rect.top + rect.height * 0.5 - vh * 0.5) / vh;
+    const ty = Math.max(-16, Math.min(16, progress * -20));
+    const scale = 1.02 - Math.min(0.025, Math.abs(progress) * 0.02);
+    img.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+  });
+}
+
+function updateScrollProgress() {
+  const bar = document.getElementById('auraScrollProgress');
+  if (!bar) return;
+  const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const ratio = Math.max(0, Math.min(1, (window.scrollY || 0) / max));
+  bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+}
+
+function onWindowScroll() {
+  const header = document.getElementById('globalnavHeader');
+  if (header) header.classList.toggle('scrolled', (window.scrollY || 0) > 10);
+  updateScrollProgress();
+  if (runtime.scrollTicking) return;
+  runtime.scrollTicking = true;
+  requestAnimationFrame(() => {
+    runtime.scrollTicking = false;
+    updateHomeScrollParallax();
+    if (typeof runtime.chromaticMorphUpdater === 'function') runtime.chromaticMorphUpdater();
+  });
+}
+
+// ==================== 1. Apple.com.cn 1:1 慢速三段式帷幕、搜索与预约清单 ====================
+function clearFlyoutTimers() {
+  if (runtime.flyoutOpenTimer) {
+    clearTimeout(runtime.flyoutOpenTimer);
+    runtime.flyoutOpenTimer = 0;
+  }
+  if (runtime.flyoutCloseTimer) {
+    clearTimeout(runtime.flyoutCloseTimer);
+    runtime.flyoutCloseTimer = 0;
+  }
+}
+
+function closeAllFlyouts() {
+  clearFlyoutTimers();
+  state.activeFlyout = null;
+  runtime.activeNavMenuKey = '';
+  const header = document.getElementById('globalnavHeader');
+  header?.classList.remove('curtain-open', 'search-open', 'bag-open');
+  ['appleNavFlyout', 'appleSearchFlyout', 'appleBagFlyout'].forEach((id) => {
+    const el = document.getElementById(id);
+    el?.classList.remove('open', 'flyout-switching');
+    el?.setAttribute('aria-hidden', 'true');
+  });
+  document.getElementById('appleCurtainBackdrop')?.classList.remove('open');
+  document.getElementById('appleLogoMenuTrigger')?.setAttribute('aria-expanded', 'false');
+}
+
+function onHeaderMouseEnter() {
+  if (runtime.flyoutCloseTimer) {
+    clearTimeout(runtime.flyoutCloseTimer);
+    runtime.flyoutCloseTimer = 0;
+  }
+}
+
+function onHeaderMouseLeave() {
+  if (runtime.flyoutOpenTimer) {
+    clearTimeout(runtime.flyoutOpenTimer);
+    runtime.flyoutOpenTimer = 0;
+  }
+  if (state.activeFlyout === 'nav') {
+    runtime.flyoutCloseTimer = setTimeout(() => {
+      runtime.flyoutCloseTimer = 0;
+      if (state.activeFlyout === 'nav') closeAllFlyouts();
+    }, 170);
+  }
+}
+
+function scheduleNavFlyout(menuKey) {
+  if (runtime.flyoutCloseTimer) {
+    clearTimeout(runtime.flyoutCloseTimer);
+    runtime.flyoutCloseTimer = 0;
+  }
+  if (state.activeFlyout === 'nav') {
+    if (runtime.activeNavMenuKey === menuKey) return;
+    openNavFlyout(menuKey, true);
+    return;
+  }
+  if (runtime.flyoutOpenTimer) clearTimeout(runtime.flyoutOpenTimer);
+  runtime.flyoutOpenTimer = setTimeout(() => {
+    runtime.flyoutOpenTimer = 0;
+    openNavFlyout(menuKey, false);
+  }, 65);
+}
+
+function onLogoClick() {
+  if (state.route.view !== 'home') {
+    navigateHome();
+    return;
+  }
+  if (state.activeFlyout === 'nav') closeAllFlyouts();
+  else openNavFlyout('ALL', false);
+}
+
+function staggerLi(idx, child) {
+  return h('li', { className: 'flyout-stagger', style: { '--fi': String(idx) } }, child);
+}
+
+function openNavFlyout(menuKey, isSwitching = false) {
+  const header = document.getElementById('globalnavHeader');
+  const flyout = document.getElementById('appleNavFlyout');
+  const content = document.getElementById('appleNavFlyoutContent');
+  if (!flyout || !content) return;
+
+  const alreadyOpen = state.activeFlyout === 'nav' && flyout.classList.contains('open');
+  runtime.activeNavMenuKey = menuKey;
+
+  ['appleSearchFlyout', 'appleBagFlyout'].forEach((id) => {
+    const el = document.getElementById(id);
+    el?.classList.remove('open');
+    el?.setAttribute('aria-hidden', 'true');
+  });
+  header?.classList.remove('search-open', 'bag-open');
+  header?.classList.add('curtain-open');
+  document.getElementById('appleCurtainBackdrop')?.classList.add('open');
+  document.getElementById('appleLogoMenuTrigger')?.setAttribute('aria-expanded', 'true');
+  state.activeFlyout = 'nav';
+
+  let col1;
+  let col2;
+  let col3;
+
+  if (menuKey === 'ALL') {
+    col1 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '0' } }, '探索 AURA 素白医美'),
+      h(
+        'ul',
+        { className: 'flyout-primary-list' },
+        staggerLi(1, h('button', { type: 'button', onClick: () => navigateShop('ALL') }, `全馆 ${CATALOG.items.length} 项明细目录`)),
+        CATALOG.categories.map((c, i) =>
+          staggerLi(i + 2, h('button', { type: 'button', onClick: () => navigateCategory(c.key) }, `${c.label}（${c.count}）`))
+        )
+      ),
+      h(
+        'ul',
+        { className: 'flyout-primary-sublinks' },
+        staggerLi(7, h('button', { type: 'button', onClick: navigateHome }, '返回官网首页')),
+        staggerLi(8, h('button', { type: 'button', onClick: openSupportModal }, `联系上海顾问：${WECHAT_ID}`))
+      )
+    );
+
+    col2 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '2' } }, '全站六大板块直达'),
+      h(
+        'ul',
+        { className: 'flyout-secondary-list' },
+        CATALOG.categories.map((c, i) =>
+          staggerLi(i + 3, h('button', { type: 'button', onClick: () => navigateCategory(c.key) }, c.key === 'partners' ? `${c.shortLabel} 全部 ${c.count} 家医院` : `${c.shortLabel} 全部 ${c.count} 项`))
+        )
+      )
+    );
+
+    col3 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '3' } }, '热门项目直达'),
+      h(
+        'ul',
+        { className: 'flyout-secondary-list' },
+        staggerLi(4, h('button', { type: 'button', onClick: () => navigateBuy('bone-7') }, '磨骨 5 折 · 院长内联选配')),
+        staggerLi(5, h('button', { type: 'button', onClick: () => navigateBuy('derm-106') }, '小气泡清洁 · ¥0 礼遇体验')),
+        staggerLi(6, h('button', { type: 'button', onClick: () => navigateBuy('derm-132') }, '热玛吉分项 · ¥660 + 租金')),
+        staggerLi(7, h('button', { type: 'button', onClick: () => navigateCategory('partners') }, '全国 28 省市直连院所'))
+      )
+    );
+  } else if (menuKey === 'partners') {
+    const regions = CATALOG.partners || [];
+    const totalClinics = regions.reduce((s, r) => s + r.count, 0);
+    const topCities = regions.slice(0, 6);
+    const moreCities = regions.slice(6, 14);
+
+    col1 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '0' } }, '探索 全国严选院所'),
+      h(
+        'ul',
+        { className: 'flyout-primary-list' },
+        staggerLi(1, h('button', { type: 'button', onClick: () => navigateCategory('partners') }, `浏览全国 ${totalClinics} 家直连院所`)),
+        topCities.map((reg, i) =>
+          staggerLi(i + 2, h('button', { type: 'button', onClick: () => { state.partnerCity = reg.city; navigateCategory('partners'); } }, `${reg.city}（${reg.count} 家）`))
+        )
+      ),
+      h(
+        'ul',
+        { className: 'flyout-primary-sublinks' },
+        staggerLi(8, h('button', { type: 'button', onClick: () => { state.partnerCity = 'ALL'; navigateCategory('partners'); } }, `查看全部 ${regions.length} 个省市目录`)),
+        staggerLi(9, h('button', { type: 'button', onClick: openSupportModal }, `案例特邀评估 · 微信 ${WECHAT_ID}`))
+      )
+    );
+
+    col2 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '2' } }, '直客合作核心权益'),
+      h(
+        'ul',
+        { className: 'flyout-secondary-list' },
+        staggerLi(3, h('button', { type: 'button', onClick: () => navigateCategory('partners') }, '医院能做的项目全都能约')),
+        staggerLi(4, h('button', { type: 'button', onClick: () => navigateCategory('partners') }, '比美团、新氧团购价再低 10%+')),
+        staggerLi(5, h('button', { type: 'button', onClick: () => navigateCategory('partners') }, '条件合适可帮您申请案例价')),
+        staggerLi(6, h('button', { type: 'button', onClick: openSupportModal }, `全国预约顾问：${WECHAT_ID}`))
+      )
+    );
+
+    col3 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '3' } }, '更多省市直达'),
+      h(
+        'ul',
+        { className: 'flyout-secondary-list' },
+        moreCities.map((reg, i) =>
+          staggerLi(i + 4, h('button', { type: 'button', onClick: () => { state.partnerCity = reg.city; navigateCategory('partners'); } }, `${reg.city} · ${reg.count} 家`))
+        )
+      )
+    );
+  } else {
+    const meta = getCategoryMeta(menuKey);
+    const catItems = getItemsByCategory(menuKey);
+    const topSix = catItems.slice(0, 6);
+    const subcats = [...new Set(catItems.map((x) => x.subcat))].slice(0, 8);
+
+    col1 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '0' } }, `探索 ${meta.shortLabel}`),
+      h(
+        'ul',
+        { className: 'flyout-primary-list' },
+        staggerLi(1, h('button', { type: 'button', onClick: () => navigateCategory(menuKey) }, `进入 ${meta.label} 全部目录`)),
+        topSix.map((item, i) =>
+          staggerLi(i + 2, h('button', { type: 'button', onClick: () => navigateBuy(item.id) }, item.name))
+        )
+      ),
+      h(
+        'ul',
+        { className: 'flyout-primary-sublinks' },
+        staggerLi(8, h('button', { type: 'button', onClick: () => navigateCategory(menuKey) }, `浏览本馆全部 ${catItems.length} 项`)),
+        staggerLi(9, h('button', { type: 'button', onClick: () => navigateBuy(topSix[0].id) }, menuKey === 'bone' ? '内联韩国院长资历与 5 折配置' : `配置预约 ${topSix[0].name}`))
+      )
+    );
+
+    col2 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '2' } }, '分馆透明说明'),
+      h(
+        'ul',
+        { className: 'flyout-secondary-list' },
+        staggerLi(3, h('button', { type: 'button', onClick: () => navigateCategory(menuKey) }, `查看${meta.shortLabel}全量报价`)),
+        staggerLi(4, h('button', { type: 'button', onClick: () => navigateProduct(topSix[0].id) }, '3D 精密仪器与恢复曲线')),
+        staggerLi(5, h('button', { type: 'button', onClick: openSupportModal }, `上海顾问微信：${WECHAT_ID}`)),
+        staggerLi(6, h('button', { type: 'button', onClick: () => navigateShop('ALL') }, `全馆 ${CATALOG.items.length} 项索引`))
+      )
+    );
+
+    col3 = h(
+      'div',
+      null,
+      h('div', { className: 'flyout-col-heading flyout-stagger', style: { '--fi': '3' } }, `${meta.shortLabel} 细分品类`),
+      h(
+        'ul',
+        { className: 'flyout-secondary-list' },
+        subcats.map((sub, i) =>
+          staggerLi(
+            i + 4,
+            h(
+              'button',
+              {
+                type: 'button',
+                onClick: () => {
+                  state.shopSubcat = sub;
+                  navigateShop(menuKey, { preserveSubcat: true });
+                }
+              },
+              sub
+            )
+          )
+        )
+      )
+    );
+  }
+
+  if (alreadyOpen && isSwitching) {
+    flyout.classList.add('flyout-switching');
+    mount(content, col1, col2, col3);
+    void flyout.offsetWidth;
+    requestAnimationFrame(() => {
+      flyout.classList.remove('flyout-switching');
+    });
+  } else {
+    flyout.classList.remove('flyout-switching');
+    mount(content, col1, col2, col3);
+    void flyout.offsetWidth;
+    flyout.classList.add('open');
+    flyout.setAttribute('aria-hidden', 'false');
+  }
+}
+
+function toggleSearchFlyout() {
+  const isOpen = state.activeFlyout === 'search';
+  closeAllFlyouts();
+  if (isOpen) return;
+  state.activeFlyout = 'search';
+  document.getElementById('globalnavHeader')?.classList.add('search-open');
+  const el = document.getElementById('appleSearchFlyout');
+  el?.classList.add('open');
+  el?.setAttribute('aria-hidden', 'false');
+  document.getElementById('appleCurtainBackdrop')?.classList.add('open');
+  const input = document.getElementById('globalSearchInput');
+  if (input) {
+    input.value = state.shopSearch || '';
+    renderGlobalSearchSuggestions(input.value);
+    setTimeout(() => input.focus(), 60);
+  }
+}
+
+function onGlobalSearchInput(val) {
+  renderGlobalSearchSuggestions(val || '');
+}
+
+const SEARCH_SYNONYMS = {
+  '双眼皮': ['重睑', '眼部', '提肌'],
+  '开眼角': ['内眦', '外眦', '眼部'],
+  '眼袋': ['下睑', '眶膈', '眶隔', '祛眼袋', '泪沟'],
+  '垫下巴': ['下颏', '颏成型', '隆颏', '下巴'],
+  '下巴': ['颏成型', '下颏', '环/t'],
+  '隆鼻': ['鼻', '肋软骨', '耳软骨', '假体', '膨体'],
+  '鼻子': ['鼻', '肋软骨', '耳软骨'],
+  '瘦脸': ['肉毒', '保妥适', '衡力', '乐提保', '咬肌', '下颌角'],
+  '隆胸': ['隆乳', '傲诺拉', '曼托', '娜绮丽', '娜婍丽', '丰胸'],
+  '丰胸': ['隆乳', '傲诺拉', '曼托', '胶原隆胸'],
+  '抽脂': ['吸脂', '钻石超塑', '体雕'],
+  '拉皮': ['除皱', '提升', '颈阔肌', '小切口'],
+  '抗衰': ['热玛吉', '超声炮', '超声刀', '聚拉提', '提升', '除皱', '胶原'],
+  '美白': ['超光子', 'm22', 'dpl', '皮秒', '调q', '刷酸', '净斑'],
+  '祛斑': ['皮秒', '调q', '超光子', '净斑', '阻断斑'],
+  '补水': ['水光', '嗨体', '丽珠兰', '丝丽', '菲洛嘉', '三文鱼'],
+  '发际线': ['植发', '3000'],
+  '植发': ['毛发', '3000'],
+  '整牙': ['隐适美', '时代天使', '矫正', '正畸', '贴面'],
+  '矫正': ['隐适美', '时代天使', '正畸'],
+  '磨骨': ['颧骨', '下颌角', 'v-line', '双鄂'],
+  '削骨': ['磨骨', '颧骨', '下颌角'],
+  '玻尿酸': ['乔雅登', '瑞蓝', '润百颜', '艾莉薇', '伊婉', '嗨体']
+};
+
+function matchesQueryWithSynonyms(haystackText, rawQuery) {
+  const q = (rawQuery || '').trim().toLowerCase();
+  if (!q) return true;
+  const hay = (haystackText || '').toLowerCase();
+  if (hay.includes(q)) return true;
+  for (const [key, terms] of Object.entries(SEARCH_SYNONYMS)) {
+    if (q.includes(key) || key.includes(q)) {
+      if (terms.some((t) => hay.includes(t))) return true;
+    }
+  }
+  return false;
+}
+
+function renderGlobalSearchSuggestions(rawQuery) {
+  const box = document.getElementById('globalSearchResults');
+  if (!box) return;
+  const q = rawQuery.trim().toLowerCase();
+  const featuredIds = ['surg-1', 'dent-19', 'visit-1', 'visit-69', 'derm-132', 'bone-7'];
+  const matches = q
+    ? CATALOG.items.filter((p) => matchesQueryWithSynonyms(`${p.name} ${p.subcat} ${p.brandCn} ${p.tagline} ${p.zone || ''} ${p.category}`, q)).slice(0, 6)
+    : CATALOG.items.filter((p) => featuredIds.includes(p.id));
+
+  const partnerHits = [];
+  let totalPartnerMatches = 0;
+  if (q && Array.isArray(CATALOG.partners)) {
+    for (const reg of CATALOG.partners) {
+      for (const cl of reg.clinics) {
+        if (`${reg.city} ${reg.region} ${cl.name}`.toLowerCase().includes(q)) {
+          totalPartnerMatches += 1;
+          if (partnerHits.length < 4) {
+            partnerHits.push({ city: reg.city, clinic: cl.name, featured: cl.featured });
+          }
+        }
+      }
+    }
+  }
+
+  if (!matches.length && !partnerHits.length) {
+    mount(box, h('div', { style: { padding: '14px 12px', fontSize: '13.5px', color: '#86868b' } }, '未找到匹配项目或合作院所，可尝试城市名、项目名称或回全馆目录浏览。'));
+    return;
+  }
+
+  mount(
+    box,
+    h('div', { style: { fontSize: '11.5px', color: '#86868b', padding: '0 12px 4px' } }, q ? `匹配项目 ${matches.length} 项 · 合作医院 ${totalPartnerMatches} 家` : '热门精选项目'),
+    matches.map((item) => {
+      const cat = getCategoryMeta(item.category);
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'apple-search-hit',
+          onClick: () => {
+            closeAllFlyouts();
+            navigateBuy(item.id);
+          }
+        },
+        h(
+          'div',
+          { className: 'apple-search-hit-left' },
+          h('img', { src: item.imageUrl, alt: item.name, decoding: 'async', style: { objectFit: 'contain', borderRadius: '8px' } }),
+          h(
+            'div',
+            null,
+            h('div', { style: { fontSize: '14.5px', fontWeight: '600' } }, item.name),
+            h('div', { style: { fontSize: '12px', color: '#86868b' } }, `${cat.shortLabel} · ${item.subcat} · ${formatItemBadgePrice(item)}`)
+          )
+        ),
+        h('span', { style: { fontSize: '13px', color: '#0066cc', flexShrink: '0' } }, '配置预约 ›')
+      );
+    }),
+    partnerHits.map((ph) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'apple-search-hit',
+          onClick: () => {
+            closeAllFlyouts();
+            openPartnerModal(ph.city, ph.clinic);
+          }
+        },
+        h(
+          'div',
+          { className: 'apple-search-hit-left' },
+          h('img', { src: './assets/heroes/hero_partners.svg', alt: ph.clinic, decoding: 'async', style: { objectFit: 'contain', borderRadius: '8px' } }),
+          h(
+            'div',
+            null,
+            h('div', { style: { fontSize: '14.5px', fontWeight: '600' } }, ph.clinic),
+            h('div', { style: { fontSize: '12px', color: '#86868b' } }, `全国合作院所 · ${ph.city} · 比美团/新氧再低 10%+`)
+          )
+        ),
+        h('span', { style: { fontSize: '13px', color: '#0071e3', flexShrink: '0' } }, '院区详情 ›')
+      )
+    ),
+    totalPartnerMatches > 4
+      ? h(
+          'button',
+          {
+            type: 'button',
+            className: 'apple-search-hit',
+            onClick: () => {
+              state.partnerCity = 'ALL';
+              state.partnerInitialSearch = q;
+              closeAllFlyouts();
+              navigateCategory('partners');
+            }
+          },
+          h('div', { style: { fontSize: '13.5px', fontWeight: '600', color: '#0071e3' } }, `查看全部 ${totalPartnerMatches} 家匹配医院（全国 28 省市检索）`),
+          h('span', { style: { fontSize: '13px', color: '#0071e3', flexShrink: '0' } }, '全部展开 ›')
+        )
+      : null
+  );
+}
+
+function submitGlobalSearch(e) {
+  e.preventDefault();
+  const q = document.getElementById('globalSearchInput')?.value.trim() || '';
+  closeAllFlyouts();
+  state.shopSearch = q;
+  state.shopSubcat = 'ALL';
+  navigateShop('ALL', { preserveSearch: true });
+}
+
+function toggleBagFlyout() {
+  const isOpen = state.activeFlyout === 'bag';
+  closeAllFlyouts();
+  if (isOpen) return;
+  state.activeFlyout = 'bag';
+  document.getElementById('globalnavHeader')?.classList.add('bag-open');
+  const el = document.getElementById('appleBagFlyout');
+  el?.classList.add('open');
+  el?.setAttribute('aria-hidden', 'false');
+  document.getElementById('appleCurtainBackdrop')?.classList.add('open');
+  renderBagFlyoutContent();
+}
+
+function getHydratedBag() {
+  const list = [];
+  let itemsAndConsumablesTotal = 0;
+  let sumRowEyeBase = 0;
+  const allEyeItems = [];
+  let rawAnesSum = 0;
+  let hasGeneral = false;
+  let hasLocal = false;
+
+  state.bag.forEach((entry, idx) => {
+    const item = CATALOG.items.find((x) => x.id === entry.itemId);
+    if (!item) return;
+    const bd = computeExtrasBreakdown(item, entry);
+    const itemsOnlySubtotal = bd.itemsOnlyTotal;
+    const qty = Math.max(1, entry.quantity || 1);
+    const unitPrice = Number((itemsOnlySubtotal / qty).toFixed(2));
+    itemsAndConsumablesTotal = Number((itemsAndConsumablesTotal + itemsOnlySubtotal).toFixed(2));
+
+    if (item.eyeComboEligible) {
+      sumRowEyeBase = Number((sumRowEyeBase + bd.baseTotal).toFixed(2));
+      (bd.comboItems.length ? bd.comboItems : [item]).forEach((ei) => allEyeItems.push(ei));
+    }
+
+    if (item.category === 'surgery' && bd.anesFee > 0) {
+      rawAnesSum = Number((rawAnesSum + bd.anesFee).toFixed(2));
+      if (bd.anesMode === 'general') hasGeneral = true;
+      else if (bd.anesMode === 'local') hasLocal = true;
+    }
+
+    const rowSpecParts = [];
+    if (bd.comboItems.length > 1) rowSpecParts.push(`含${bd.comboItems.slice(1).map((x) => x.comboShortName || x.name).join('、')}`);
+    if (bd.consumableLines.length) rowSpecParts.push(bd.consumableLines.map((c) => `${c.name}${c.qty > 1 ? `×${c.qty}${c.unit}` : ''}`).join('、'));
+    if (item.category !== 'surgery' && bd.specLabel && bd.specLabel !== item.unit) rowSpecParts.push(bd.specLabel);
+    const rowSpec = rowSpecParts.length ? rowSpecParts.join(' · ') : (item.anesthesia === 'general' ? '全麻手术' : item.anesthesia === 'local' ? '局麻手术' : (item.unit || '次'));
+
+    list.push({
+      ...entry,
+      bagIndex: idx,
+      item,
+      unitPrice,
+      specLabel: rowSpec,
+      breakdown: bd,
+      subtotal: itemsOnlySubtotal
+    });
+  });
+
+  let bagEyeSaved = 0;
+  if (allEyeItems.length >= 2) {
+    const uniqueEye = computeEyeComboPrice(allEyeItems);
+    if (uniqueEye.items.length >= 2) {
+      bagEyeSaved = Number(Math.max(0, sumRowEyeBase - uniqueEye.finalTotal).toFixed(2));
+    }
+  }
+
+  let mergedAnesMode = 'none';
+  let mergedAnesFee = 0;
+  let mergedAnesLabel = '';
+  if (hasGeneral) {
+    mergedAnesMode = 'general';
+    mergedAnesFee = getAnesthesiaFee('general');
+    mergedAnesLabel = '同台手术全麻 · 体检与杂费（仅收 1 次）';
+  } else if (hasLocal) {
+    mergedAnesMode = 'local';
+    mergedAnesFee = getAnesthesiaFee('local');
+    mergedAnesLabel = '同台手术局麻 · 体检与杂费（仅收 1 次）';
+  }
+  const savedAnesFee = Number(Math.max(0, rawAnesSum - mergedAnesFee).toFixed(2));
+  const total = Number((itemsAndConsumablesTotal - bagEyeSaved + mergedAnesFee).toFixed(2));
+
+  return {
+    list,
+    itemsAndConsumablesTotal,
+    bagEyeSaved,
+    mergedAnesMode,
+    mergedAnesLabel,
+    mergedAnesFee,
+    savedAnesFee,
+    total
+  };
+}
+
+function copyBagSchedule() {
+  const { list, bagEyeSaved, mergedAnesLabel, mergedAnesFee, savedAnesFee, total } = getHydratedBag();
+  if (!list.length) {
+    showToast('组合清单为空');
+    return;
+  }
+  const plan = computePaymentPlan(total, list.map((r) => r.item.category), 'deposit');
+  const lines = [
+    '【AURA 素白医美 · 组合清单】',
+    '全项明码公开，到院零额外收费',
+    ...list.map((row, idx) => {
+      const cat = getCategoryMeta(row.item.category);
+      const note = row.note ? ` · 备注：${row.note}` : '';
+      return `${idx + 1}. [${cat.shortLabel}] ${row.item.name}（${row.specLabel}）= ${formatPrice(row.subtotal)}${note}`;
+    }),
+    bagEyeSaved > 0 ? `眼部多选组合立减：-${formatPrice(bagEyeSaved)}` : null,
+    mergedAnesFee > 0 ? `${mergedAnesLabel}：${formatPrice(mergedAnesFee)}${savedAnesFee > 0 ? `（合并已省 ${formatPrice(savedAnesFee)}）` : ''}` : null,
+    `组合实付总计：${formatPrice(total)}`,
+    plan.mode === 'deposit' ? `可选定金：${formatPrice(plan.payNow)}（尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}）` : null,
+    `专属顾问微信：${WECHAT_ID}`
+  ].filter(Boolean);
+  copyText(lines.join('\n'), `已复制组合清单与顾问微信 ${WECHAT_ID}`);
+}
+
+function closeAlipayModal() {
+  document.getElementById('alipayModalBackdrop')?.classList.remove('open');
+}
+
+function openAlipayModal(payload) {
+  closeAllFlyouts();
+  const backdrop = document.getElementById('alipayModalBackdrop');
+  const body = document.getElementById('alipayModalBody');
+  if (!backdrop || !body) return;
+
+  const plan = computePaymentPlan(payload.total, payload.categories || [], payload.payMode || 'deposit');
+  const summaryNoteLines = [
+    `【AURA 素白医美 · 支付宝预约凭证】`,
+    `预约项目：${payload.title}`,
+    payload.spec ? `选定规格：${payload.spec}` : null,
+    `实付金额：${formatPrice(plan.payNow)}${plan.mode === 'deposit' ? `（总价 ${formatPrice(plan.total)}，尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}）` : ''}`,
+    payload.note ? `备注：${payload.note}` : null,
+    `顾问微信：${WECHAT_ID}`
+  ].filter(Boolean);
+
+  mount(
+    body,
+    h('h3', { className: 'alipay-title' }, payload.title),
+    payload.spec ? h('div', { className: 'alipay-spec-summary' }, `已选配置：${payload.spec}`) : null,
+    h(
+      'div',
+      { className: 'alipay-amount-box' },
+      h('div', { className: 'alipay-amount-main' }, formatPrice(plan.payNow)),
+      plan.mode === 'deposit'
+        ? h('div', { className: 'alipay-amount-meta' }, `定金 ¥2,000 · 尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}`)
+        : null
+    ),
+    h(
+      'div',
+      { className: 'alipay-qr-stage' },
+      h('img', { src: './assets/brand/alipay-qr.png', alt: '支付宝收款二维码（株豪明企）' })
+    ),
+    h('div', { className: 'alipay-trust-note' }, '未施术随时全额退 · 付款后联系微信 xjm666777999 排期'),
+    h(
+      'div',
+      { className: 'alipay-actions' },
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'buy-btn-primary',
+          onClick: () => copyText(summaryNoteLines.join('\n'), `已复制订单凭证与微信 ${WECHAT_ID}`)
+        },
+        `付款后联系微信 ${WECHAT_ID}`
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'buy-btn-secondary',
+          onClick: closeAlipayModal
+        },
+        '返回'
+      )
+    )
+  );
+  backdrop.classList.add('open');
+}
+
+function renderBagFlyoutContent() {
+  const container = document.getElementById('appleBagFlyoutContent');
+  if (!container) return;
+  const { list, itemsAndConsumablesTotal, bagEyeSaved, mergedAnesLabel, mergedAnesFee, savedAnesFee, total } = getHydratedBag();
+  const cats = list.map((r) => r.item.category);
+  const depositPlan = computePaymentPlan(total, cats, 'deposit');
+  const bagSpecSummary = list.map((r) => r.item.name).join(' + ');
+
+  const mainSection = list.length === 0
+    ? h(
+        'div',
+        null,
+        h('div', { className: 'flyout-bag-headline' }, '你的组合清单是空的。'),
+        h(
+          'div',
+          { className: 'flyout-bag-sub' },
+          h('button', { type: 'button', onClick: () => { closeAllFlyouts(); navigateShop('ALL'); } }, `浏览全部 ${CATALOG.items.length} 项精选方案 ›`)
+        )
+      )
+    : h(
+        'div',
+        null,
+        h(
+          'div',
+          { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: '680px', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' } },
+          h(
+            'div',
+            null,
+            h('div', { className: 'flyout-bag-headline', style: { marginBottom: '2px' } }, `组合清单 · 总额 ${formatPrice(total)}`),
+            total > 2000
+              ? h('div', { style: { fontSize: '12px', color: '#6e6e73' } }, `支持先付定金 ¥2,000（尾款 ${formatPrice(depositPlan.balance)} ${depositPlan.tailWhere}）或直接付全款`)
+              : null
+          ),
+          h(
+            'div',
+            { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+            total > 2000
+              ? [
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'apple-pill-solid sm',
+                      onClick: () =>
+                        openAlipayModal({
+                          title: list.length === 1 ? list[0].item.name : `组合方案 · 共 ${list.length} 项`,
+                          spec: `${bagSpecSummary}${mergedAnesFee > 0 ? `（含同台麻检 ¥${mergedAnesFee}）` : ''}`,
+                          total,
+                          categories: cats,
+                          payMode: 'deposit'
+                        })
+                    },
+                    '支付定金 ¥2,000'
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'apple-pill-outline sm',
+                      onClick: () =>
+                        openAlipayModal({
+                          title: list.length === 1 ? list[0].item.name : `组合方案 · 共 ${list.length} 项`,
+                          spec: `${bagSpecSummary}${mergedAnesFee > 0 ? `（含同台麻检 ¥${mergedAnesFee}）` : ''}`,
+                          total,
+                          categories: cats,
+                          payMode: 'full'
+                        })
+                    },
+                    '支付全款'
+                  )
+                ]
+              : total > 0
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'apple-pill-solid sm',
+                      onClick: () =>
+                        openAlipayModal({
+                          title: list.length === 1 ? list[0].item.name : `组合方案 · 共 ${list.length} 项`,
+                          spec: `${bagSpecSummary}${mergedAnesFee > 0 ? `（含同台麻检 ¥${mergedAnesFee}）` : ''}`,
+                          total,
+                          categories: cats,
+                          payMode: 'full'
+                        })
+                    },
+                    '付款'
+                  )
+                : null,
+            h('button', { type: 'button', className: 'apple-pill-outline sm', onClick: copyBagSchedule }, '复制清单')
+          )
+        ),
+        h(
+          'div',
+          { className: 'flyout-bag-items' },
+          list.map((row) =>
+            h(
+              'div',
+              { className: 'flyout-bag-row' },
+              h(
+                'div',
+                { className: 'flyout-bag-row-left' },
+                h('img', { src: row.item.imageUrl, alt: row.item.name, style: { objectFit: 'cover', borderRadius: '10px' } }),
+                h(
+                  'div',
+                  null,
+                  h('div', { style: { fontSize: '15px', fontWeight: '600' } }, row.item.name),
+                  h('div', { style: { fontSize: '12.5px', color: '#86868b', marginTop: '2px' } }, `${row.specLabel}${row.note ? ` · ${row.note}` : ''}`)
+                )
+              ),
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: '12px', flexShrink: '0' } },
+                isQuantitySelectableItem(row.item)
+                  ? h(
+                      'div',
+                      { className: 'qty-stepper', style: { transform: 'scale(0.86)' } },
+                      h('button', { type: 'button', onClick: () => { row.quantity > 1 ? state.bag[row.bagIndex].quantity-- : state.bag.splice(row.bagIndex, 1); saveBag(); } }, '−'),
+                      h('span', null, String(row.quantity)),
+                      h('button', { type: 'button', onClick: () => { state.bag[row.bagIndex].quantity++; saveBag(); } }, '+')
+                    )
+                  : null,
+                h('strong', { style: { fontSize: '14.5px', fontVariantNumeric: 'tabular-nums' } }, formatPrice(row.subtotal)),
+                h('button', { type: 'button', className: 'apple-text-cta', style: { fontSize: '12.5px' }, onClick: () => { state.bag.splice(row.bagIndex, 1); saveBag(); } }, '移除')
+              )
+            )
+          )
+        ),
+        (mergedAnesFee > 0 || bagEyeSaved > 0)
+          ? h(
+              'div',
+              { className: 'bag-merge-summary', id: 'bagMergeSummary' },
+              h('div', { className: 'bag-merge-row' }, h('span', null, '项目与耗材小计'), h('strong', null, formatPrice(itemsAndConsumablesTotal))),
+              bagEyeSaved > 0
+                ? h('div', { className: 'bag-merge-row is-accent' }, h('span', null, '眼部多选组合立减'), h('strong', null, `-${formatPrice(bagEyeSaved)}`))
+                : null,
+              mergedAnesFee > 0
+                ? h(
+                    'div',
+                    { className: 'bag-merge-row is-accent' },
+                    h('span', null, `${mergedAnesLabel}${savedAnesFee > 0 ? ` · 已省 ${formatPrice(savedAnesFee)}` : ''}`),
+                    h('strong', null, `+${formatPrice(mergedAnesFee)}`)
+                  )
+                : null,
+              h('div', { className: 'buy-receipt-divider' }),
+              h('div', { className: 'bag-merge-row' }, h('span', null, '行前实付总计（到院零额外收费）'), h('strong', null, formatPrice(total)))
+            )
+          : null
+      );
+
+  const profileSection = h(
+    'div',
+    { className: 'flyout-profile-section' },
+    h('div', { className: 'flyout-col-heading' }, '预约顾问直连'),
+    h(
+      'ul',
+      { className: 'flyout-profile-list' },
+      h('li', null, h('button', { type: 'button', onClick: () => copyText(WECHAT_ID, `微信号 ${WECHAT_ID} 已复制`) }, `复制顾问微信：${WECHAT_ID}`)),
+      h('li', null, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); navigateCategory('bone'); } }, '韩国磨骨 5 折专场（10 项）')),
+      h('li', null, h('button', { type: 'button', onClick: () => { closeAllFlyouts(); navigateCategory('dermatology'); } }, '皮肤光电与针剂（150 项）'))
+    )
+  );
+
+  mount(container, mainSection, profileSection);
+}
+
+function openSupportModal() {
+  closeAllFlyouts();
+  document.getElementById('supportModalBackdrop')?.classList.add('open');
+}
+
+function closeSupportModal() {
+  document.getElementById('supportModalBackdrop')?.classList.remove('open');
+}
+
+// ==================== 2. 五大视图路由器 ====================
+function teardownProductTheater() {
+  runtime.chromaticMorphUpdater = null;
+  if (runtime.cardStackTimer) {
+    clearInterval(runtime.cardStackTimer);
+    runtime.cardStackTimer = 0;
+  }
+}
+
+function syncNavIndicator() {
+  const indicator = document.getElementById('auraNavIndicator');
+  const container = document.querySelector('.aura-equidistant-nav');
+  if (!indicator || !container) return;
+  if (window.innerWidth <= 833) {
+    indicator.style.opacity = '0';
+    return;
+  }
+  const activeEl = container.querySelector('.nav-eq-item.active');
+  if (!activeEl) {
+    indicator.style.opacity = '0';
+    return;
+  }
+  const cRect = container.getBoundingClientRect();
+  const aRect = activeEl.getBoundingClientRect();
+  if (!aRect.width) {
+    indicator.style.opacity = '0';
+    return;
+  }
+  const width = Math.max(18, Math.round(aRect.width * 0.72));
+  const left = Math.round(aRect.left - cRect.left + (aRect.width - width) / 2);
+  indicator.style.width = `${width}px`;
+  indicator.style.transform = `translate3d(${left}px, 0, 0)`;
+  indicator.style.opacity = '1';
+}
+
+function updateNavbarActiveState() {
+  const header = document.getElementById('globalnavHeader');
+  const darkActive = state.route.view === 'product' && state.productDarkMode;
+  header?.classList.toggle('nav-dark', darkActive);
+  document.body.classList.toggle('dark-theme-active', darkActive);
+
+  const needleBtn = document.getElementById('appleLogoMenuTrigger');
+  needleBtn?.classList.toggle('active', state.route.view === 'home');
+
+  document.querySelectorAll('#topNavLinks button').forEach((btn) => {
+    const key = btn.dataset.nav;
+    const isActive =
+      (state.route.view === 'category' && key === state.route.param) ||
+      (state.route.view === 'product' && findItemById(state.route.param)?.category === key) ||
+      (state.route.view === 'buy' && findItemById(state.route.param)?.category === key);
+    btn.classList.toggle('active', Boolean(isActive));
+  });
+  requestAnimationFrame(syncNavIndicator);
+}
+
+function switchActiveView(viewId) {
+  const map = { home: 'viewHome', category: 'viewCategory', product: 'viewProduct', shop: 'viewShop', buy: 'viewBuy' };
+  const targetDomId = map[viewId] || 'viewHome';
+  const applySwitch = () => {
+    document.querySelectorAll('.apple-view').forEach((el) => el.classList.toggle('active', el.id === targetDomId));
+  };
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const currentlyActive = document.querySelector('.apple-view.active');
+  if (!reduced && currentlyActive && currentlyActive.id !== targetDomId && typeof document.startViewTransition === 'function') {
+    try {
+      document.startViewTransition(applySwitch);
+      return;
+    } catch (_) {}
+  }
+  applySwitch();
+}
+
+function setHashRoute(hash) {
+  if (window.location.hash !== hash) window.location.hash = hash;
+  else syncFromHash();
+}
+
+function navigateHome() {
+  closeAllFlyouts();
+  setHashRoute('#home');
+}
+
+function navigateCategory(catKey) {
+  closeAllFlyouts();
+  setHashRoute(`#category/${encodeURIComponent(catKey || 'bone')}`);
+}
+
+function navigateProduct(itemId) {
+  closeAllFlyouts();
+  setHashRoute(`#product/${encodeURIComponent(itemId || 'bone-1')}`);
+}
+
+function navigateShop(catKey = 'ALL', opts = {}) {
+  closeAllFlyouts();
+  if (!opts.preserveSubcat) state.shopSubcat = 'ALL';
+  if (!opts.preserveSearch) state.shopSearch = '';
+  state.shopCategory = catKey || 'ALL';
+  setHashRoute(`#shop/${encodeURIComponent(state.shopCategory)}`);
+}
+
+function navigateBuy(itemId, preset = {}) {
+  closeAllFlyouts();
+  const item = findItemById(itemId);
+  state.buyConfig.itemId = item.id;
+  if (preset.directorId) state.buyConfig.directorId = preset.directorId;
+  state.buyConfig.tier = 'single';
+  state.buyConfig.payMode = 'deposit';
+  state.buyConfig.quantity = 1;
+  state.buyConfig.note = '';
+  state.buyConfig.slideIndex = 0;
+  state.buyConfig.anesthesia = item.category === 'surgery' ? (item.anesthesia || 'local') : 'none';
+  state.buyConfig.consumables = {};
+  state.buyConfig.comboItemIds = [];
+  state.buyConfig.otherConsumablesOpen = false;
+  setHashRoute(`#buy/${encodeURIComponent(item.id)}`);
+}
+
+function syncFromHash() {
+  teardownProductTheater();
+  closeAllFlyouts();
+  closeAlipayModal();
+  closeSupportModal();
+  const raw = (window.location.hash || '#home').replace(/^#/, '');
+  const slashIdx = raw.indexOf('/');
+  const route = slashIdx === -1 ? raw : raw.slice(0, slashIdx);
+  const param = slashIdx === -1 ? '' : decodeURIComponent(raw.slice(slashIdx + 1));
+
+  switch (route) {
+    case 'category':
+      state.route = { view: 'category', param: param || 'bone' };
+      switchActiveView('category');
+      renderCategoryView(state.route.param);
+      break;
+    case 'product':
+      state.route = { view: 'product', param: param || 'bone-1' };
+      switchActiveView('product');
+      renderProductView(state.route.param);
+      break;
+    case 'shop':
+      state.route = { view: 'shop', param: param || 'ALL' };
+      state.shopCategory = state.route.param;
+      switchActiveView('shop');
+      renderShopView();
+      break;
+    case 'buy': {
+      const nextParam = param || 'bone-7';
+      const switched = state.buyConfig.itemId !== nextParam;
+      state.route = { view: 'buy', param: nextParam };
+      state.buyConfig.itemId = nextParam;
+      if (switched) {
+        const nextItem = findItemById(nextParam);
+        state.buyConfig.tier = 'single';
+        state.buyConfig.payMode = 'deposit';
+        state.buyConfig.quantity = 1;
+        state.buyConfig.note = '';
+        state.buyConfig.slideIndex = 0;
+        state.buyConfig.anesthesia = nextItem.category === 'surgery' ? (nextItem.anesthesia || 'local') : 'none';
+        state.buyConfig.consumables = {};
+        state.buyConfig.comboItemIds = [];
+        state.buyConfig.otherConsumablesOpen = false;
+      }
+      switchActiveView('buy');
+      renderBuyView(nextParam);
+      break;
+    }
+    default:
+      state.route = { view: 'home', param: '' };
+      switchActiveView('home');
+      renderHomeView();
+      break;
+  }
+  updateNavbarActiveState();
+  updateHomeFocalDock();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  requestAnimationFrame(() => {
+    observeReveals(document.getElementById('appleViewRoot'));
+    ensureWaveLoop();
+  });
+}
+
+// ==================== 3. VIEW 1: 日式侘寂极简首页 (#home · 6 大美学核心分馆) ====================
+// 严格从上到下排序：1 整形手术 -> 2 口腔美学 -> 3 上门医师(江浙沪) -> 4 皮肤光电与针剂 -> 5 韩国院长磨骨 -> 6 全国严选院所
+function renderHomeFocalDock() {
+  const dock = document.getElementById('homeFocalNav');
+  if (!dock) return;
+  const labels = [
+    { key: 'surgery', text: '整形' },
+    { key: 'dental', text: '口腔' },
+    { key: 'visiting', text: '上门' },
+    { key: 'dermatology', text: '光电' },
+    { key: 'bone', text: '磨骨' },
+    { key: 'partners', text: '全国' }
+  ];
+  const scrollToChapter = (idx) => {
+    const secs = document.querySelectorAll('#viewHome .wabi-chapter');
+    const target = secs[idx];
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const readoutRow = h(
+    'div',
+    { className: 'home-focal-readout' },
+    labels.map((item, idx) =>
+      h('button', { type: 'button', className: idx === 0 ? 'is-current' : '', onClick: () => scrollToChapter(idx) }, item.text)
+    )
+  );
+  const ticks = [];
+  for (let i = 0; i < 33; i += 1) {
+    ticks.push(h('span', { className: 'home-focal-tick' }));
+  }
+  const ruler = h(
+    'div',
+    {
+      className: 'home-focal-ruler',
+      title: '点击光学刻度快速跳转分馆',
+      onClick: (ev) => {
+        const r = ruler.getBoundingClientRect();
+        const pct = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
+        scrollToChapter(Math.round(pct * (labels.length - 1)));
+      }
+    },
+    h('div', { className: 'home-focal-ruler-needle' }),
+    h('div', { className: 'home-focal-ticks' }, ticks)
+  );
+  mount(dock, readoutRow, ruler);
+  updateHomeFocalDock();
+}
+
+function renderHomeView() {
+  const root = document.getElementById('viewHome');
+  if (!root) return;
+
+  const QUICK_EXPLORE_CTA = {
+    surgery: { label: '热门眼鼻方案', action: () => navigateBuy('surg-1') },
+    dental: { label: '隐适美 / 瓷贴面', action: () => navigateBuy('dent-19') },
+    visiting: { label: '乔雅登上门预约', action: () => navigateBuy('visit-1') },
+    dermatology: { label: '热玛吉分项直看', action: () => navigateBuy('derm-132') },
+    bone: { label: '韩国院长 5 折选配', action: () => navigateBuy('bone-7') },
+    partners: { label: '申请更低案例价', action: openSupportModal }
+  };
+
+  const cityStrip = h(
+    'div',
+    { className: 'aura-city-strip', 'aria-label': '按服务城市快速分流' },
+    h(
+      'button',
+      {
+        type: 'button',
+        className: 'aura-city-chip is-primary',
+        onClick: () => document.querySelector('#viewHome .wabi-chapter')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      },
+      '我在上海 · 看本地明码直约'
+    ),
+    h(
+      'button',
+      { type: 'button', className: 'aura-city-chip', onClick: () => navigateCategory('visiting') },
+      '我在江浙沪 · 看执业医师上门'
+    ),
+    h(
+      'button',
+      { type: 'button', className: 'aura-city-chip', onClick: () => navigateCategory('partners') },
+      '我在全国其他城市 · 645 家医院全项可约，比团购再低 10%+'
+    )
+  );
+
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  const homeOrder = ['surgery', 'dental', 'visiting', 'dermatology', 'bone', 'partners'];
+  const chapters = homeOrder.map((key, idx) => {
+    const meta = getCategoryMeta(key);
+    const isAltTone = idx % 2 === 1;
+    const primaryLabel = key === 'partners'
+      ? `查询 ${meta.count} 家合作院所`
+      : `浏览全部 ${meta.count} 项`;
+    const secondary = QUICK_EXPLORE_CTA[key] || { label: '进一步了解', action: () => navigateCategory(key) };
+
+    const heroImgEl = h('img', {
+      src: meta.heroImg,
+      alt: meta.label,
+      decoding: 'async',
+      loading: idx === 0 ? 'eager' : 'lazy',
+      fetchpriority: idx === 0 ? 'high' : 'auto'
+    });
+
+    const figureWrap = h(
+      'div',
+      {
+        className: 'wabi-hero-figure',
+        onClick: () => navigateCategory(key),
+        onPointermove: finePointer
+          ? (ev) => {
+              const r = ev.currentTarget.getBoundingClientRect();
+              const nx = ((ev.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2;
+              const ny = ((ev.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2;
+              heroImgEl.style.transform = `perspective(960px) rotateY(${(nx * 3.2).toFixed(2)}deg) rotateX(${(-ny * 2.8).toFixed(2)}deg) scale(1.02)`;
+            }
+          : undefined,
+        onPointerleave: finePointer
+          ? () => {
+              heroImgEl.style.transform = '';
+            }
+          : undefined
+      },
+      heroImgEl
+    );
+
+    return h(
+      'section',
+      {
+        className: `wabi-chapter ${isAltTone ? 'tone-mist' : ''} ${idx === 0 ? 'aura-inview' : ''}`.trim(),
+        dataset: { category: key },
+        'aria-label': meta.label
+      },
+      h(
+        'div',
+        { className: 'wabi-chapter-header' },
+        h('div', { className: 'wabi-shanghai-whisper' }, meta.badge),
+        idx === 0 ? h('h1', { className: 'wabi-title' }, meta.headline) : h('h2', { className: 'wabi-title' }, meta.headline),
+        h('p', { className: 'wabi-subline' }, meta.tagline),
+        h(
+          'div',
+          { className: 'wabi-cta-row' },
+          h('button', { type: 'button', className: 'wabi-btn-solid', onClick: () => navigateCategory(key) }, primaryLabel),
+          h('button', { type: 'button', className: 'wabi-btn-outline', onClick: secondary.action }, secondary.label)
+        )
+      ),
+      figureWrap
+    );
+  });
+
+  const promiseLine = h(
+    'div',
+    { className: 'aura-promise-line', 'aria-label': '全项费用透明承诺' },
+    h('span', { className: 'aura-promise-dot', 'aria-hidden': 'true' }),
+    h('span', null, '全项明码公开，到院零额外收费。')
+  );
+
+  mount(root, cityStrip, promiseLine, h('div', { className: 'wabi-home-stack' }, chapters));
+  renderHomeFocalDock();
+
+  if (runtime.homeChapterObserver) runtime.homeChapterObserver.disconnect();
+  if ('IntersectionObserver' in window) {
+    runtime.homeChapterObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('aura-inview');
+            runtime.homeChapterObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.14 }
+    );
+    root.querySelectorAll('.wabi-chapter:not(.aura-inview)').forEach((sec) => runtime.homeChapterObserver.observe(sec));
+  } else {
+    root.querySelectorAll('.wabi-chapter').forEach((sec) => sec.classList.add('aura-inview'));
+  }
+}
+
+// ==================== 4A. 全国合作院所纯白动效档案弹窗与专页 (#category/partners) ====================
+function findPartnerClinic(city, clinicName) {
+  const reg = (CATALOG.partners || []).find((r) => r.city === city);
+  const found = reg?.clinics.find((c) => c.name === clinicName);
+  return found || {
+    name: clinicName,
+    featured: false,
+    address: `${city}核心商圈认证合作院区（预约确认后发送精准导航）`,
+    scaleLabel: '认证直连 · 正规合作院区',
+    intro: `具备正规执业资质的${city}直连合作美学院区，享专属团购折上再减通道。`,
+    highlights: [
+      '该院能做的任何项目均可通过我们预约，实付比美团、新氧团购价再低至少 10%（30 天内退还差价）。',
+      '到院享同款执业医师与原厂扫码验真耗材，与直接到院诊疗完全一致。',
+      '条件适合医院案例标准时，顾问直接为您对接院方，申请比常规价更低的专属案例价。'
+    ]
+  };
+}
+
+function buildThreeStepStrip(steps, extraClass = '') {
+  return h(
+    'div',
+    { className: `aura-flow-strip ${extraClass}`.trim() },
+    steps.map((txt, idx) => [
+      idx > 0 ? h('span', { className: 'aura-flow-arrow' }, '→') : null,
+      h('div', { className: 'aura-flow-step' }, h('span', { className: 'aura-step-dot' }, String(idx + 1)), h('span', null, txt))
+    ])
+  );
+}
+
+function openPartnerModal(city, clinicName) {
+  const backdrop = document.getElementById('alipayModalBackdrop');
+  const body = document.getElementById('alipayModalBody');
+  if (!backdrop || !body) return;
+
+  const clinic = findPartnerClinic(city, clinicName);
+  const highlights = Array.isArray(clinic.highlights) && clinic.highlights.length
+    ? clinic.highlights
+    : [
+        '该院能做的任何项目均可通过我们预约，实付比美团、新氧团购价再低至少 10%（30 天内退还差价）。',
+        '到院享同款执业医师与原厂扫码验真耗材，与直接到院诊疗完全一致。',
+        '条件适合医院案例标准时，顾问直接为您对接院方，申请比常规价更低的专属案例价。'
+      ];
+
+  const normalOrderText = [
+    '【AURA 素白医美 · 全国合作院所预约】',
+    `意向城市：${city}`,
+    `意向医院：${clinic.name}`,
+    `院区地址：${clinic.address}`,
+    '专享权益：比美团/新氧团购价再低至少 10%（30 天内退还差价）',
+    `顾问微信：${WECHAT_ID}`
+  ].join('\n');
+
+  const caseOrderText = [
+    '【AURA 素白医美 · 更低案例价评估申请】',
+    `意向城市：${city}`,
+    `意向医院：${clinic.name}`,
+    `院区地址：${clinic.address}`,
+    '申请权益：形象契合医院案例要求，申请低于常规折上折的专属案例价',
+    `请附素颜正侧面照片发顾问微信：${WECHAT_ID}`
+  ].join('\n');
+
+  const flapBadgeMount = h('div', { className: 'partner-dossier-flap' },
+    buildSplitFlapCells('00%', '00%', true, 'is-light is-accent'),
+    h('span', { className: 'partner-dossier-flap-sub' }, '比美团/新氧团购再低')
+  );
+
+  const pinSvg = svgEl('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+    svgEl('path', { d: 'M12 21s-6-5.2-6-10.5a6 6 0 1 1 12 0C18 15.8 12 21 12 21z' }),
+    svgEl('circle', { cx: 12, cy: 10.5, r: 2.2 })
+  ]);
+
+  mount(
+    body,
+    h(
+      'div',
+      { className: 'partner-dossier' },
+      h(
+        'div',
+        { className: 'partner-dossier-head partner-dossier-reveal', style: { '--stagger': '0' } },
+        h(
+          'div',
+          null,
+          h('span', { className: 'partner-dossier-badge' }, `${city} · ${clinic.scaleLabel || '合作院区'}`),
+          h('h3', { className: 'partner-dossier-title' }, clinic.name)
+        ),
+        flapBadgeMount
+      ),
+      h(
+        'div',
+        { className: 'partner-address-bar partner-dossier-reveal', style: { '--stagger': '1' } },
+        h('div', { className: 'partner-address-left' }, pinSvg, h('span', null, clinic.address)),
+        h('button', { type: 'button', className: 'partner-copy-addr', onClick: () => copyText(clinic.address, `已复制 ${clinic.name} 地址`) }, '复制地址')
+      ),
+      h('p', { className: 'partner-intro-text partner-dossier-reveal', style: { '--stagger': '2' } }, clinic.intro),
+      h(
+        'div',
+        { className: 'partner-highlights-list partner-dossier-reveal', style: { '--stagger': '3' } },
+        highlights.map((hl, idx) =>
+          h(
+            'div',
+            { className: 'partner-highlight-row' },
+            h('span', { className: 'partner-highlight-idx' }, `0${idx + 1}`),
+            h('span', null, hl)
+          )
+        )
+      ),
+      h(
+        'div',
+        { className: 'partner-dossier-reveal', style: { '--stagger': '3.5' } },
+        buildThreeStepStrip(['选院发项目', '到院核验施术', '30天内退差价'], 'partner-flow-steps')
+      ),
+      h(
+        'div',
+        { className: 'partner-dossier-actions partner-dossier-reveal', style: { '--stagger': '4' } },
+        h('button', { type: 'button', className: 'buy-btn-primary', onClick: () => copyText(normalOrderText, `已复制 ${clinic.name} 预约与微信 ${WECHAT_ID}`) }, `团购再低 10%+ 预约 · 微信 ${WECHAT_ID}`),
+        h('button', { type: 'button', className: 'buy-btn-secondary', onClick: () => copyText(caseOrderText, `已复制 ${clinic.name} 案例价申请与微信 ${WECHAT_ID}`) }, '条件合适 · 申请更低案例价')
+      )
+    )
+  );
+  backdrop.classList.add('open');
+
+  // Trigger Split-Flap mechanical kinetic flip from 00% to -10%+ seamlessly inside modal
+  setTimeout(() => {
+    if (!flapBadgeMount.isConnected) return;
+    mount(
+      flapBadgeMount,
+      buildSplitFlapCells('-10%+', '00%', true, 'is-light is-accent'),
+      h('span', { className: 'partner-dossier-flap-sub' }, '比美团/新氧团购再低 · 30天退差')
+    );
+  }, 90);
+}
+
+function renderPartnersCategoryView(root, meta) {
+  const regions = CATALOG.partners || [];
+  const totalClinics = regions.reduce((s, r) => s + r.count, 0);
+  if (!state.partnerCity || (state.partnerCity !== 'ALL' && !regions.some((r) => r.city === state.partnerCity))) {
+    state.partnerCity = 'ALL';
+  }
+  let partnerQuery = state.partnerInitialSearch || '';
+  state.partnerInitialSearch = '';
+
+  const headerWrap = h(
+    'div',
+    { className: 'cat-header-wrap' },
+    h('div', { className: 'wabi-shanghai-whisper', style: { justifyContent: 'center', marginBottom: '6px' } }, `全国 ${regions.length} 省市 · ${totalClinics} 家医院全项可约`),
+    h('h1', { className: 'cat-display-title' }, meta.headline),
+    h('p', { className: 'cat-header-tagline' }, '医院能做的任何项目，这里全都能约——实付比美团、新氧团购价再低 10%+，条件合适还能帮您申请更低案例价。')
+  );
+
+  const perksSection = h(
+    'section',
+    { className: 'partner-perks-wrap' },
+    h(
+      'div',
+      { className: 'partner-perks-grid' },
+      [
+        { title: '医院能做的，这里全能约', desc: '整形手术、皮肤光电、口腔、植发、眼科等院内全项目覆盖，到院享受同款医师与正品耗材。' },
+        { title: '比外面团购价再低 10%+', desc: '所有需付费项目，均在美团、新氧团购价基础上至少再省 10%，核验后 30 天内退还差价。' },
+        { title: '还能帮您申请更低案例价', desc: '条件适合医院案例标准时，顾问直接对接院方，帮您争取低于常规价的专属案例名额。' }
+      ].map((pk) =>
+        h(
+          'article',
+          { className: 'partner-perk-card' },
+          h('h2', { className: 'partner-perk-title' }, pk.title),
+          h('p', { className: 'partner-perk-desc' }, pk.desc)
+        )
+      )
+    )
+  );
+
+  const directoryRoot = h('section', { className: 'ject-directory-section' });
+  const filterMount = h('div', { className: 'ject-filter-toolbar' });
+  const listMount = h('div', {
+    className: 'ject-groups-stack',
+    onPointermove: (ev) => {
+      const card = ev.target.closest?.('.partner-clinic-card');
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${ev.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${ev.clientY - rect.top}px`);
+    }
+  });
+  const countBadge = h('span', { className: 'shop-count-label' });
+
+  const searchInput = h('input', {
+    type: 'search',
+    value: partnerQuery,
+    placeholder: `在 ${regions.length} 省市 ${totalClinics} 家合作院所中搜索城市或医院名称…`,
+    onInput: (ev) => {
+      partnerQuery = ev.target.value;
+      renderPartnerGroups();
+    }
+  });
+
+  function renderPartnerFilters() {
+    mount(
+      filterMount,
+      h(
+        'div',
+        { className: 'ject-sub-pills' },
+        [{ city: 'ALL', count: totalClinics }, ...regions].map((reg) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              className: `shop-subcat-pill ${state.partnerCity === reg.city ? 'active' : ''}`,
+              onClick: () => {
+                state.partnerCity = reg.city;
+                renderPartnerFilters();
+                renderPartnerGroups();
+              }
+            },
+            reg.city === 'ALL' ? `全部省市 (${reg.count})` : `${reg.city} (${reg.count})`
+          )
+        )
+      ),
+      h(
+        'div',
+        { className: 'shop-search-row', style: { marginTop: '12px' } },
+        h(
+          'div',
+          { className: 'shop-inline-search' },
+          svgEl('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: '#86868b', 'stroke-width': 2 }, [
+            svgEl('circle', { cx: 11, cy: 11, r: 7 }),
+            svgEl('path', { d: 'm20 20-3.5-3.5' })
+          ]),
+          searchInput
+        ),
+        countBadge
+      )
+    );
+  }
+
+  function renderPartnerGroups() {
+    const q = (partnerQuery || '').trim().toLowerCase();
+    const targetRegions = state.partnerCity === 'ALL' ? regions : regions.filter((r) => r.city === state.partnerCity);
+    let shown = 0;
+
+    const groupNodes = targetRegions
+      .map((reg) => {
+        const hits = reg.clinics.filter((cl) => !q || `${reg.city} ${reg.region} ${cl.name}`.toLowerCase().includes(q));
+        if (!hits.length) return null;
+        shown += hits.length;
+        return h(
+          'div',
+          { className: 'ject-cat-group' },
+          h(
+            'div',
+            { className: 'ject-group-header' },
+            h(
+              'div',
+              null,
+              h('h2', { className: 'ject-group-title' }, `${reg.city}`),
+              h('p', { className: 'ject-group-sub' }, `${reg.region} · 比美团、新氧团购价再低 10%+ · 30 天退差`)
+            ),
+            h('span', { className: 'ject-group-count' }, `${hits.length} 家院所`)
+          ),
+          h(
+            'div',
+            { className: 'partner-city-grid' },
+            hits.map((cl, ci) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: `partner-clinic-card ${cl.featured ? 'is-featured' : ''}`,
+                  style: { '--ci': String(ci) },
+                  onClick: () => openPartnerModal(reg.city, cl.name)
+                },
+                h(
+                  'div',
+                  { className: 'partner-clinic-top' },
+                  h('span', { className: 'partner-clinic-city' }, cl.featured ? `${reg.city} · 重点旗舰` : reg.city),
+                  h('span', { className: 'partner-clinic-dot' })
+                ),
+                h('strong', { className: 'partner-clinic-name' }, cl.name),
+                h('span', { className: 'partner-clinic-perk' }, `${cl.scaleLabel ? `${cl.scaleLabel} · ` : ''}查看地址与详情 ›`)
+              )
+            )
+          )
+        );
+      })
+      .filter(Boolean);
+
+    countBadge.textContent = `当前显示 ${shown} / ${totalClinics} 家认证直连院所`;
+    if (!groupNodes.length) {
+      mount(listMount, h('div', { style: { textAlign: 'center', padding: '48px 16px', color: '#706f6a' } }, '未检索到匹配医院，请尝试输入城市名或连锁品牌简称。'));
+      return;
+    }
+    mount(listMount, groupNodes);
+  }
+
+  renderPartnerFilters();
+  renderPartnerGroups();
+  mount(directoryRoot, filterMount, listMount);
+  mount(root, headerWrap, perksSection, directoryRoot);
+}
+
+// ==================== 4. VIEW 2: 分馆全量画廊大展页 (#category/<key>) ====================
+// 融合 Ever/Body 无重边框网格 + JECT 极简 1px 解剖分组线 + Apple 展示级排版（全量无截断）
+function renderCategoryView(catKey) {
+  const root = document.getElementById('viewCategory');
+  if (!root) return;
+  const meta = getCategoryMeta(catKey);
+  if (meta.key === 'partners') {
+    renderPartnersCategoryView(root, meta);
+    return;
+  }
+  const items = getItemsByCategory(meta.key);
+  const subcats = [...new Set(items.map((x) => x.subcat))];
+  let activeSubFilter = 'ALL';
+  let catSearchQuery = '';
+
+  const headerWrap = h(
+    'div',
+    { className: 'cat-header-wrap' },
+    h('div', { className: 'wabi-shanghai-whisper', style: { justifyContent: 'center', marginBottom: '6px' } }, meta.badge),
+    h('h1', { className: 'cat-display-title' }, meta.headline),
+    h('p', { className: 'cat-header-tagline' }, `${meta.tagline} 本馆共收录 ${items.length} 项。`)
+  );
+
+  // 顶部精简解剖部位快捷索引胶囊
+  const directoryRoot = h('section', { className: 'ject-directory-section', id: 'catDirectoryRoot' });
+  const filterBarMount = h('div', { className: 'ject-filter-toolbar' });
+  const groupsMount = h('div', {
+    className: 'ject-groups-stack',
+    onPointermove: (ev) => {
+      const card = ev.target.closest?.('.ject-proc-card');
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${ev.clientX - r.left}px`);
+      card.style.setProperty('--my', `${ev.clientY - r.top}px`);
+    }
+  });
+  const countBadge = h('span', { className: 'shop-count-label' });
+
+  const searchInput = h('input', {
+    type: 'search',
+    placeholder: `在 ${meta.shortLabel} ${items.length} 项中按名称、部位或药品搜索…`,
+    onInput: (ev) => {
+      catSearchQuery = ev.target.value;
+      renderCatGroups();
+    }
+  });
+
+  function renderCatFilterBar() {
+    mount(
+      filterBarMount,
+      h(
+        'div',
+        { className: 'ject-sub-pills' },
+        ['ALL', ...subcats].map((sub) => {
+          const cnt = sub === 'ALL' ? items.length : items.filter((x) => x.subcat === sub).length;
+          return h(
+            'button',
+            {
+              type: 'button',
+              className: `shop-subcat-pill ${activeSubFilter === sub ? 'active' : ''}`,
+              onClick: () => {
+                activeSubFilter = sub;
+                renderCatFilterBar();
+                renderCatGroups();
+              }
+            },
+            sub === 'ALL' ? `全部品类 (${cnt})` : `${sub} (${cnt})`
+          );
+        })
+      ),
+      h(
+        'div',
+        { className: 'shop-search-row', style: { marginTop: '12px' } },
+        h(
+          'div',
+          { className: 'shop-inline-search' },
+          svgEl('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: '#86868b', 'stroke-width': 2 }, [
+            svgEl('circle', { cx: 11, cy: 11, r: 7 }),
+            svgEl('path', { d: 'm20 20-3.5-3.5' })
+          ]),
+          searchInput
+        ),
+        countBadge
+      )
+    );
+  }
+
+  function renderCatGroups() {
+    const q = (catSearchQuery || '').trim().toLowerCase();
+    const targetSubcats = activeSubFilter === 'ALL' ? subcats : [activeSubFilter];
+    let shownCount = 0;
+
+    const groupNodes = targetSubcats
+      .map((sub) => {
+        const subItems = items.filter((it) => {
+          if (it.subcat !== sub) return false;
+          if (q && !matchesQueryWithSynonyms(`${it.name} ${it.zone || ''} ${it.mechanism || ''} ${it.tagline || ''}`, q)) return false;
+          return true;
+        });
+        if (!subItems.length) return null;
+        shownCount += subItems.length;
+
+        return h(
+          'div',
+          { className: 'ject-cat-group' },
+          h(
+            'div',
+            { className: 'ject-group-header' },
+            h(
+              'div',
+              null,
+              h('h2', { className: 'ject-group-title' }, sub),
+              h('p', { className: 'ject-group-sub' }, `${meta.label} · 共 ${subItems.length} 项专属方案与对应解剖/药械图谱`)
+            ),
+            h('span', { className: 'ject-group-count' }, `${subItems.length} 项`)
+          ),
+          h(
+            'div',
+            { className: 'ject-gallery-grid' },
+            subItems.map((it) =>
+              h(
+                'article',
+                { className: 'ject-proc-card', onClick: () => navigateBuy(it.id) },
+                h(
+                  'div',
+                  { className: 'ject-proc-visual' },
+                  h('img', { src: it.imageUrl, alt: it.name, loading: 'lazy', decoding: 'async' })
+                ),
+                h(
+                  'div',
+                  { className: 'ject-proc-meta' },
+                  h('span', { className: `ject-proc-tag ${meta.key === 'bone' ? 'is-bone' : ''}` }, meta.key === 'bone' ? '5 折礼遇' : (it.zone || it.subcat)),
+                  meta.key === 'surgery' && it.anesthesia && it.anesthesia !== 'none'
+                    ? h(
+                        'span',
+                        { className: `cat-anes-badge ${it.anesthesia === 'general' ? 'is-general' : 'is-local'}` },
+                        it.anesthesia === 'general' ? '全麻 ¥1,980' : '局麻 ¥380'
+                      )
+                    : null,
+                  h('span', { className: 'ject-proc-unit' }, it.unit || '次')
+                ),
+                h('h3', { className: 'ject-proc-title' }, it.name),
+                h('p', { className: 'ject-proc-desc' }, it.mechanism || it.tagline || meta.subtitle),
+                h(
+                  'div',
+                  { className: 'ject-proc-foot' },
+                  h(
+                    'div',
+                    { className: 'ject-proc-price' },
+                    formatItemBadgePrice(it),
+                    meta.key === 'bone' && it.origPrice ? h('del', null, formatPrice(it.origPrice)) : null
+                  ),
+                  h(
+                    'div',
+                    { className: 'ject-proc-btns' },
+                    h('button', {
+                      type: 'button',
+                      className: 'apple-pill-solid sm',
+                      onClick: (ev) => { ev.stopPropagation(); navigateBuy(it.id); }
+                    }, meta.key === 'bone' ? '选院长' : '查看')
+                  )
+                )
+              )
+            )
+          )
+        );
+      })
+      .filter(Boolean);
+
+    countBadge.textContent = `完整显示 ${shownCount} / ${items.length} 项（全系直览）`;
+    if (!groupNodes.length) {
+      mount(groupsMount, h('div', { style: { textAlign: 'center', padding: '56px 16px', color: '#706f6a' } }, '未找到匹配的细分项目，请尝试清除关键词或切换全部品类。'));
+      return;
+    }
+    mount(groupsMount, groupNodes);
+  }
+
+  function renderCatDirectory() {
+    renderCatFilterBar();
+    renderCatGroups();
+  }
+  renderCatDirectory();
+  mount(directoryRoot, filterBarMount, groupsMount);
+
+  const cleanBottomSteps = h(
+    'section',
+    { className: 'cat-clean-steps-wrap' },
+    h(
+      'div',
+      { className: 'cat-clean-steps' },
+      h(
+        'div',
+        { className: 'cat-clean-flow' },
+        h('div', { className: 'aura-flow-step' }, h('span', { className: 'aura-step-dot' }, '1'), h('span', null, '选好项目与规格')),
+        h('span', { className: 'aura-flow-arrow' }, '→'),
+        h('div', { className: 'aura-flow-step' }, h('span', { className: 'aura-step-dot' }, '2'), h('span', null, `扫码锁价并加微信 ${WECHAT_ID} 定档`)),
+        h('span', { className: 'aura-flow-arrow' }, '→'),
+        h('div', { className: 'aura-flow-step' }, h('span', { className: 'aura-step-dot' }, '3'), h('span', null, meta.key === 'visiting' ? '医师携药上门当面扫码验真' : '上海院区核验正品施术'))
+      ),
+      h('button', { type: 'button', className: 'apple-pill-solid sm', onClick: openSupportModal }, '联系顾问')
+    )
+  );
+
+  mount(root, headerWrap, directoryRoot, cleanBottomSteps);
+}
+
+// ==================== 5. VIEW 3: 单品深研页 (#product/<id>) ====================
+// 1:1 复刻 AURA 的 192vh Chromatic 扇形→台阶动画 + 3环建筑结构 + 新增 UI 4.0 微机械 2x2 精密仪表面板
+function renderProductView(itemId) {
+  const root = document.getElementById('viewProduct');
+  if (!root) return;
+  const item = findItemById(itemId);
+  const meta = getCategoryMeta(item.category);
+  const theme = CATEGORY_THEME[item.category] || CATEGORY_THEME.dermatology;
+  root.style.setProperty('--prod-accent', theme.accent);
+  root.classList.toggle('detail-dark', state.productDarkMode);
+
+  const siblings = getItemsByCategory(item.category);
+  const deckItems = [item];
+  for (const s of siblings) {
+    if (deckItems.length >= 6) break;
+    if (s.id !== item.id) deckItems.push(s);
+  }
+  while (deckItems.length < 6) deckItems.push(item);
+
+  const cardBgGradients = [
+    'linear-gradient(148deg, #1d1d1f 0%, #2c2c2e 100%)',
+    '#ffffff',
+    'linear-gradient(148deg, #0071e3 0%, #0a4b8f 100%)',
+    '#ffffff',
+    'linear-gradient(148deg, #2b2d30 0%, #141416 100%)',
+    '#ffffff'
+  ];
+
+  // Topbar
+  const ribbon = h(
+    'div',
+    { className: 'prod-detail-ribbon' },
+    `${meta.label} · ${item.subcat} · 标价 ${formatItemBadgePrice(item)}`,
+    h('button', { type: 'button', onClick: () => navigateBuy(item.id) }, '直接进入方案配置 ›')
+  );
+
+  const fanCards = deckItems.map((it, i) => {
+    const isLight = cardBgGradients[i] === '#ffffff';
+    return h(
+      'div',
+      {
+        className: `chrom-fan-card ${isLight ? 'light-card' : ''}`,
+        style: isLight ? {} : { background: cardBgGradients[i] },
+        onClick: () => {
+          if (it.id !== item.id) navigateProduct(it.id);
+        }
+      },
+      h(
+        'div',
+        { className: 'chrom-card-head' },
+        h('span', null, `0${i + 1}`),
+        h('span', { className: 'chrom-card-pill' }, it.subcat)
+      ),
+      h(
+        'div',
+        { className: 'chrom-card-art' },
+        h('div', { className: 'chrom-card-photo-wrap' }, h('img', { src: it.imageUrl, alt: it.name, decoding: 'async' })),
+        h('div', { className: 'chrom-card-art-sub' }, it.name.length > 14 ? `${it.name.slice(0, 14)}…` : it.name)
+      ),
+      h(
+        'div',
+        { className: 'chrom-card-foot' },
+        h('span', null, formatItemBadgePrice(it)),
+        h('span', null, '查看 ›')
+      )
+    );
+  });
+
+  const headEl = h(
+    'div',
+    { className: 'chrom-hero-head' },
+    h(
+      'div',
+      null,
+      h('div', { className: 'chrom-hero-eyebrow' }, h('i'), `${meta.shortLabel} · ${item.subcat}`),
+      h('h1', { className: 'chrom-hero-h1' }, item.name, h('span', null, formatItemBadgePrice(item)))
+    ),
+    h(
+      'div',
+      { className: 'chrom-hero-aside' },
+      h('div', { className: 'chrom-palette-dots' }, theme.pills.map((col) => h('span', { style: { background: col } }))),
+      h('strong', null, item.tagline || meta.subtitle),
+      h('small', null, theme.enTitle)
+    )
+  );
+
+  const leftPanel = h(
+    'div',
+    { className: 'chrom-stair-left' },
+    h(
+      'div',
+      { className: 'chrom-stair-copy' },
+      h('div', { className: 'chrom-stair-eyebrow' }, `${meta.label} · ${item.subcat}`),
+      h('h2', { className: 'chrom-stair-title' }, item.name, h('br'), h('em', null, formatItemBadgePrice(item))),
+      h('p', { className: 'chrom-stair-body' }, `${meta.note} 本页提供三维临床参数调校与透明价格配置。`)
+    ),
+    h(
+      'div',
+      { className: 'chrom-stair-actions' },
+      h('button', { type: 'button', className: 'chrom-btn-primary', onClick: () => navigateBuy(item.id) }, item.category === 'bone' ? '选择韩国院长并配置 ›' : '进入方案配置 ›'),
+      h('button', { type: 'button', className: 'chrom-btn-secondary', onClick: () => navigateShop(item.category) }, `查看全部 ${meta.count} 项`)
+    ),
+    h(
+      'div',
+      { className: 'chrom-stair-stats' },
+      h('div', null, h('div', { className: 'chrom-stat-val' }, formatItemBadgePrice(item)), h('div', { className: 'chrom-stat-lbl' }, item.category === 'bone' ? '5 折专享价' : '全项公开价')),
+      h('div', null, h('div', { className: 'chrom-stat-val' }, item.unit || '次'), h('div', { className: 'chrom-stat-lbl' }, '计价单位')),
+      h('div', null, h('div', { className: 'chrom-stat-val' }, `${meta.count} 项`), h('div', { className: 'chrom-stat-lbl' }, `${meta.shortLabel}总目录`))
+    )
+  );
+
+  const activeCaptionEl = h(
+    'div',
+    { className: 'chrom-active-caption' },
+    h('strong', { id: 'chromActiveTitle' }, deckItems[0].name),
+    h('span', { id: 'chromActiveSub' }, formatItemBadgePrice(deckItems[0]))
+  );
+
+  const stairControls = h(
+    'div',
+    { className: 'chrom-stair-controls' },
+    h('button', { type: 'button', className: 'chrom-step-btn', 'aria-label': '切换上一张卡片', onClick: () => stepDeck(-1) }, '⌃'),
+    h('button', { type: 'button', className: 'chrom-step-btn', 'aria-label': '切换下一张卡片', onClick: () => stepDeck(1) }, '⌄')
+  );
+
+  const heroFoot = h(
+    'div',
+    { className: 'chrom-hero-foot' },
+    h('p', { className: 'chrom-hero-subcopy' }, '向下滚动即可触发 6 张真实医疗方案卡片从扇形展开为斜向展示台阶；下方集成「UI 4.0 瑞士微机械精密仪表面板」。'),
+    h(
+      'div',
+      { className: 'chrom-cta-row' },
+      h('button', { type: 'button', className: 'chrom-btn-primary', onClick: () => navigateBuy(item.id) }, '配置并预约此项目 ›'),
+      h('button', { type: 'button', className: 'chrom-btn-secondary', onClick: () => navigateCategory(item.category) }, `返回 ${meta.shortLabel} 展馆`)
+    )
+  );
+
+  const themeBtn = h(
+    'button',
+    {
+      type: 'button',
+      className: 'chrom-theme-toggle',
+      onClick: () => {
+        state.productDarkMode = !state.productDarkMode;
+        root.classList.toggle('detail-dark', state.productDarkMode);
+        updateNavbarActiveState();
+        themeBtn.lastChild.textContent = state.productDarkMode ? '暗夜模式' : '浅色画廊';
+      }
+    },
+    h('span', { className: 'chrom-mode-dot' }),
+    h('span', null, state.productDarkMode ? '暗夜模式' : '浅色画廊')
+  );
+
+  const stageTopbar = h(
+    'div',
+    { className: 'chrom-stage-topbar' },
+    h(
+      'div',
+      { className: 'chrom-breadcrumb' },
+      h('button', { type: 'button', className: 'chrom-back-link', onClick: () => navigateShop(item.category) }, `‹ ${meta.shortLabel}`),
+      h('span', null, `/ ${item.name}`)
+    ),
+    h('div', { className: 'chrom-topbar-right' }, themeBtn)
+  );
+
+  const scrollTrack = h(
+    'section',
+    { className: 'chrom-scroll-track', id: 'chromScrollTrack' },
+    h(
+      'div',
+      { className: 'chrom-sticky-stage' },
+      stageTopbar,
+      headEl,
+      leftPanel,
+      h('div', { className: 'chrom-cards-canvas' }, fanCards),
+      stairControls,
+      activeCaptionEl,
+      heroFoot
+    )
+  );
+
+  // Chromatic 扇形 -> 台阶平滑驱动函数
+  const fanConfigs = [
+    { x: -340, y: 38, r: -16, s: 0.92 },
+    { x: -206, y: 12, r: -9, s: 0.96 },
+    { x: -68, y: 0, r: -3, s: 1.0 },
+    { x: 68, y: 0, r: 3, s: 1.0 },
+    { x: 206, y: 12, r: 9, s: 0.96 },
+    { x: 340, y: 38, r: 16, s: 0.92 }
+  ];
+  const stairConfigs = [
+    { x: 112, y: -62, r: -2, s: 0.92 },
+    { x: 162, y: -34, r: -1, s: 0.95 },
+    { x: 214, y: -4, r: 0, s: 1.0 },
+    { x: 268, y: 28, r: 1, s: 0.97 },
+    { x: 320, y: 60, r: 2, s: 0.94 },
+    { x: 372, y: 92, r: 3, s: 0.91 }
+  ];
+
+  function applyDeckTransforms(t) {
+    const mobile = window.innerWidth <= 860;
+    const xScale = mobile ? 0.56 : 1;
+    const clamped = Math.max(0, Math.min(1, t));
+    const headOpacity = Math.max(0, 1 - clamped * 2.4);
+    headEl.style.opacity = headOpacity.toFixed(3);
+    headEl.style.transform = `translate3d(0, ${(-clamped * 28).toFixed(1)}px, 0)`;
+    heroFoot.style.opacity = Math.max(0, 1 - clamped * 2.6).toFixed(3);
+
+    const stairVis = Math.max(0, Math.min(1, (clamped - 0.34) / 0.36));
+    leftPanel.style.opacity = mobile ? '0' : stairVis.toFixed(3);
+    leftPanel.classList.toggle('interactive', stairVis > 0.55 && !mobile);
+    stairControls.classList.toggle('visible', clamped > 0.58);
+    activeCaptionEl.classList.toggle('visible', clamped > 0.58);
+
+    fanCards.forEach((card, i) => {
+      const slot = (i + state.productPhaseOffset + 6) % 6;
+      const f = fanConfigs[i];
+      const st = stairConfigs[slot];
+      const x = (f.x + (st.x - f.x) * clamped) * xScale;
+      const y = f.y + (st.y - f.y) * clamped;
+      const r = f.r + (st.r - f.r) * clamped;
+      const s = f.s + (st.s - f.s) * clamped;
+      card.style.zIndex = clamped > 0.5 ? String(10 - slot) : String(6 - Math.abs(i - 2));
+      card.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(3)})`;
+    });
+  }
+
+  function stepDeck(delta) {
+    state.productPhaseOffset = (state.productPhaseOffset + delta + 6) % 6;
+    const frontIdx = (6 - state.productPhaseOffset) % 6;
+    const capT = document.getElementById('chromActiveTitle');
+    const capS = document.getElementById('chromActiveSub');
+    if (capT) capT.textContent = deckItems[frontIdx].name;
+    if (capS) capS.textContent = formatItemBadgePrice(deckItems[frontIdx]);
+    fanCards.forEach((c, idx) => {
+      c.style.setProperty('--cycle-delay', `${idx * 24}ms`);
+      c.classList.add('is-cycling');
+    });
+    updateMorphFromScroll();
+  }
+
+  function updateMorphFromScroll() {
+    const rect = scrollTrack.getBoundingClientRect();
+    const scrollable = Math.max(1, scrollTrack.offsetHeight - window.innerHeight);
+    const t = Math.max(0, Math.min(1, -rect.top / scrollable));
+    applyDeckTransforms(t);
+  }
+  runtime.chromaticMorphUpdater = updateMorphFromScroll;
+  requestAnimationFrame(() => applyDeckTransforms(0));
+
+  // ==================== 6C. 三环同心圆建筑架构 + Cohort 平滑曲线 ====================
+  const stages = theme.stages;
+  const ringDetails = [
+    { label: stages[0], badge: 'PHASE 01 · 评估定位', title: '毫米级术前评估与层次定位', desc: '通过高清影像或皮肤检测锁定解剖层次，拒绝标准化模板操作，精准匹配预算与预期周期。', chips: ['面部三维评估', '层级深度测算', '透明耗材清单'] },
+    { label: stages[1], badge: 'PHASE 02 · 施术过程', title: '执业团队核心施术与设备校验', desc: '全部针剂支持原厂扫码验证，外科及颌面项目在规范层流手术室实施，确保稳健安全。', chips: ['原厂正品校验', '精细微创入路', '术中实时监护'] },
+    { label: stages[2], badge: 'PHASE 03 · 愈合维养', title: '分阶段追踪随访与稳态美学', desc: '术后建立一对一档案追踪水肿消退、胶原再生与咬合恢复节奏，长效稳态呈现自然高级感。', chips: ['术后愈合追踪', '消肿护理方案', '定期复诊微调'] }
+  ];
+
+  const archThumb = h('div', { className: 'apple-seg-thumb' });
+  const segBtns = ringDetails.map((r, idx) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        className: `apple-seg-btn ${idx === 0 ? 'active' : ''}`,
+        onClick: () => selectArchTab(idx)
+      },
+      r.label
+    )
+  );
+  const centerTabEl = h('div', { className: 'apple-rings-center-tab' }, ringDetails[0].label);
+  const centerBadgeEl = h('div', { className: 'apple-rings-center-badge' }, ringDetails[0].badge);
+  const ringPulse = svgEl('circle', { className: 'apple-ring-pulse', cx: 150, cy: 150, r: 120 });
+  const ringOrbits = [132, 98, 64].map((rad, idx) => {
+    const c = svgEl('circle', { className: `apple-ring-orbit ${idx === 0 ? 'active' : ''}`, cx: 150, cy: 150, r: rad });
+    c.addEventListener('click', () => selectArchTab(idx));
+    return c;
+  });
+  const archSvg = svgEl('svg', { className: 'apple-arch-rings', viewBox: '0 0 300 300' }, [ringPulse, ...ringOrbits]);
+  const noteChipsWrap = h('div', { className: 'apple-note-chips' });
+  const copyWrap = h('div', { className: 'apple-sensory-copy-wrap' }, h('h3', { className: 'apple-sensory-copy-title' }), h('p', { className: 'apple-sensory-copy-text' }));
+
+  // Cohort 交互式平滑恢复曲线
+  const curvePoints = [
+    { x: 30, y: 112, label: '即刻', val: '基础成型' },
+    { x: 110, y: 82, label: '第 7 天', val: '轻盈消肿' },
+    { x: 195, y: 52, label: '第 30 天', val: '贴合自然' },
+    { x: 280, y: 28, label: '第 90 天', val: '稳态高峰' },
+    { x: 365, y: 24, label: '第 180 天', val: '长效保持' }
+  ];
+  const curveReadout = h('span', { className: 'apple-curve-readout' }, '第 30 天 · 贴合自然');
+  const curveSvg = svgEl('svg', { className: 'apple-curve-svg', viewBox: '0 0 400 148' }, [
+    svgEl('path', {
+      d: 'M 30 112 C 70 100, 82 90, 110 82 C 148 72, 162 60, 195 52 C 232 42, 250 32, 280 28 C 315 24, 340 24, 365 24',
+      fill: 'none',
+      stroke: 'var(--prod-accent, #0071e3)',
+      'stroke-width': 2.8,
+      'stroke-linecap': 'round'
+    }),
+    ...curvePoints.map((pt, i) => {
+      const dot = svgEl('circle', {
+        className: 'apple-curve-node',
+        cx: pt.x,
+        cy: pt.y,
+        r: i === 2 ? 6 : 4,
+        fill: i === 2 ? 'var(--prod-accent, #0071e3)' : 'var(--pd-card, #ffffff)',
+        stroke: 'var(--prod-accent, #0071e3)',
+        'stroke-width': 2
+      });
+      const lbl = svgEl('text', { className: `apple-curve-xlabel ${i === 2 ? 'active' : ''}`, x: pt.x, y: 138 });
+      lbl.textContent = pt.label;
+      const hit = svgEl('circle', { className: 'apple-curve-node-hit', cx: pt.x, cy: pt.y, r: 18 });
+      hit.addEventListener('click', () => {
+        curveReadout.textContent = `${pt.label} · ${pt.val}`;
+        curveSvg.querySelectorAll('.apple-curve-node').forEach((n, ni) => {
+          n.setAttribute('r', ni === i ? '6.5' : '4');
+          n.setAttribute('fill', ni === i ? 'var(--prod-accent, #0071e3)' : 'var(--pd-card, #ffffff)');
+        });
+        curveSvg.querySelectorAll('.apple-curve-xlabel').forEach((l, li) => l.classList.toggle('active', li === i));
+      });
+      return svgEl('g', {}, [dot, lbl, hit]);
+    })
+  ]);
+
+  function selectArchTab(idx) {
+    state.productArchTab = idx;
+    const d = ringDetails[idx];
+    archThumb.style.transform = `translate3d(${idx * 100}%, 0, 0)`;
+    segBtns.forEach((b, bi) => b.classList.toggle('active', bi === idx));
+    ringOrbits.forEach((o, oi) => o.classList.toggle('active', oi === idx));
+    ringPulse.classList.remove('pulsing');
+    void ringPulse.offsetWidth;
+    ringPulse.classList.add('pulsing');
+    centerTabEl.textContent = d.label;
+    centerBadgeEl.textContent = d.badge;
+    mount(noteChipsWrap, d.chips.map((c, ci) => h('span', { className: 'apple-note-chip', style: { '--ci': String(ci) } }, h('i'), c)));
+    copyWrap.querySelector('.apple-sensory-copy-title').textContent = d.title;
+    copyWrap.querySelector('.apple-sensory-copy-text').textContent = d.desc;
+  }
+  selectArchTab(0);
+
+  const archSection = h(
+    'section',
+    { className: 'prod-specs-dark-section' },
+    h(
+      'div',
+      { className: 'prod-specs-dark-inner' },
+      h('div', { className: 'prod-chromatic-eyebrow' }, 'CLINICAL ARCHITECTURE'),
+      h('h2', { className: 'prod-highlights-h2' }, '三环临床层次与恢复时间曲线'),
+      h(
+        'div',
+        { className: 'apple-arch-panel' },
+        h(
+          'div',
+          { className: 'apple-sensory-top' },
+          h('strong', { style: { fontSize: '15px' } }, `${item.name} · 临床方案拆解`),
+          h('div', { className: 'apple-seg-control' }, archThumb, segBtns)
+        ),
+        h(
+          'div',
+          { className: 'apple-arch-stage' },
+          h(
+            'div',
+            { className: 'apple-rings-col' },
+            h('div', { className: 'apple-rings-svg-wrap' }, archSvg, h('div', { className: 'apple-rings-center-readout' }, centerTabEl, centerBadgeEl)),
+            noteChipsWrap
+          ),
+          h(
+            'div',
+            { className: 'apple-arch-detail-col' },
+            copyWrap,
+            h(
+              'div',
+              { className: 'apple-curve-card' },
+              h('div', { className: 'apple-curve-head' }, h('span', { className: 'apple-curve-title' }, '点击节点查看术后演变'), curveReadout),
+              curveSvg
+            )
+          )
+        )
+      )
+    )
+  );
+
+  // ==================== UI 4.0 · 瑞士/徕卡微机械 2×2 黑白交替精密实验盘 ====================
+  // Tile 1 (Light): 光学焦距刻度尺 (Optical Focal-Length Ruler)
+  const focalReadout = h('div', { className: 'mm-focal-readout', id: 'mmFocalReadout' }, '3.0', h('span', null, 'mm 精准层次'));
+  const focalTicksWrap = h('div', { className: 'mm-focal-ticks' });
+  const totalTicks = 41;
+  const tickEls = [];
+  for (let i = 0; i < totalTicks; i += 1) {
+    const t = h('span', { className: 'mm-focal-tick' });
+    tickEls.push(t);
+    focalTicksWrap.appendChild(t);
+  }
+  let focalVal = 3.0; // range 1.0 .. 5.0
+  function updateFocalRuler(nextVal) {
+    focalVal = Math.max(1.0, Math.min(5.0, Number(nextVal.toFixed(1))));
+    const norm = (focalVal - 1.0) / 4.0;
+    const centerIdx = norm * (totalTicks - 1);
+    focalReadout.firstChild.textContent = focalVal.toFixed(1);
+    tickEls.forEach((el, idx) => {
+      const dist = Math.abs(idx - centerIdx);
+      const g = Math.exp(-(dist * dist) / 14);
+      const ht = Math.round(12 + g * 38);
+      el.style.height = `${ht}px`;
+      el.style.backgroundColor = dist < 3.5 ? '#1c1c1a' : '#8e8d87';
+      el.style.opacity = (0.32 + g * 0.68).toFixed(2);
+    });
+  }
+  const focalTrack = h('div', { className: 'mm-focal-track', id: 'mmFocalTrack', title: '横向滑动调节层次深度' }, h('div', { className: 'mm-focal-needle' }), focalTicksWrap);
+  let focalDragging = false;
+  const setFocalFromEvent = (ev) => {
+    const r = focalTrack.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
+    updateFocalRuler(1.0 + pct * 4.0);
+  };
+  focalTrack.addEventListener('pointerdown', (ev) => {
+    focalDragging = true;
+    try { focalTrack.setPointerCapture(ev.pointerId); } catch (_) {}
+    setFocalFromEvent(ev);
+  });
+  focalTrack.addEventListener('pointermove', (ev) => { if (focalDragging) setFocalFromEvent(ev); });
+  focalTrack.addEventListener('pointerup', () => { focalDragging = false; });
+  updateFocalRuler(3.0);
+
+  const focalTile = h(
+    'article',
+    { className: 'mm-bento-tile is-light' },
+    h('div', { className: 'mm-tile-top' }, h('span', { className: 'mm-tile-label' }, '01 · 光学焦距刻度尺'), h('span', { className: 'mm-tile-label' }, '左右滑动调节')),
+    h('div', null, focalReadout, focalTrack),
+    h('p', { className: 'mm-tile-caption' }, '中线固定蓝色指示针，刻度按高斯函数随水平距离平滑伸展与羽化。')
+  );
+
+  // Tile 2 (Dark): 3D 卡片栈无限洗牌
+  const stackData = [
+    { tone: 'tone-light', tag: 'PROTOCOL 01', title: '3D-CT 与超声定位', desc: '拒绝盲视经验估算，每台手术与光电疗程精确落层。' },
+    { tone: 'tone-dark', tag: 'PROTOCOL 02', title: '原厂扫码当面核验', desc: '针剂与高端探头均支持现场当面拆封与官方扫码验真。' },
+    { tone: 'tone-slate', tag: 'PROTOCOL 03', title: '全项明码公开', desc: '所有费用透明公开，手术、耗材与麻检行前一次算清，到院零额外收费。' }
+  ];
+  let stackOrder = [0, 1, 2];
+  const stackCards = stackData.map((d) =>
+    h(
+      'div',
+      { className: `mm-stack-card ${d.tone}` },
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: '700', opacity: '0.68' } }, h('span', null, d.tag), h('span', { style: { width: '6px', height: '6px', borderRadius: '50%', background: '#8e8d87' } })),
+      h('div', null, h('div', { style: { fontSize: '17px', fontWeight: '700', marginBottom: '4px' } }, d.title), h('div', { style: { fontSize: '12px', opacity: '0.8', lineHeight: '1.45' } }, d.desc))
+    )
+  );
+  function layoutStack() {
+    stackOrder.forEach((cardIdx, pos) => {
+      const card = stackCards[cardIdx];
+      card.classList.remove('pos-0', 'pos-1', 'pos-2', 'shuffling-out');
+      card.classList.add(`pos-${pos}`);
+    });
+  }
+  function triggerStackShuffle() {
+    const frontCardIdx = stackOrder[0];
+    const frontCard = stackCards[frontCardIdx];
+    if (frontCard.classList.contains('shuffling-out')) return;
+    frontCard.classList.add('shuffling-out');
+    stackOrder = [stackOrder[1], stackOrder[2], stackOrder[0]];
+    setTimeout(() => {
+      frontCard.classList.remove('shuffling-out');
+      layoutStack();
+    }, 680);
+  }
+  layoutStack();
+  const stackStage = h('div', { className: 'mm-stack-stage', id: 'mmCardStackStage', onClick: triggerStackShuffle }, stackCards);
+  runtime.cardStackTimer = setInterval(triggerStackShuffle, 4800);
+
+  const stackTile = h(
+    'article',
+    { className: 'mm-bento-tile is-dark' },
+    h('div', { className: 'mm-tile-top' }, h('span', { className: 'mm-tile-label' }, '02 · 3D 卡片栈洗牌'), h('span', { className: 'mm-tile-label' }, '点击切卡')),
+    stackStage,
+    h('p', { className: 'mm-tile-caption' }, '三层 1.0 / 0.93 / 0.86 景深叠放，点击顶卡斜上弧线退回栈底。')
+  );
+
+  // Tile 3 (Light): 瑞士 270° 精密旋钮表盘 (60 条放射刻度)
+  let dialAngle = 24.6; // 12.0° .. 36.0°
+  const dialTicks = [];
+  const dialSvg = svgEl('svg', { className: 'mm-dial-svg', viewBox: '0 0 200 200' });
+  for (let i = 0; i < 60; i += 1) {
+    const deg = -135 + (i / 59) * 270;
+    const rad = (deg * Math.PI) / 180;
+    const r1 = 76;
+    const r2 = i % 5 === 0 ? 89 : 84;
+    const line = svgEl('line', {
+      x1: (100 + r1 * Math.sin(rad)).toFixed(2),
+      y1: (100 - r1 * Math.cos(rad)).toFixed(2),
+      x2: (100 + r2 * Math.sin(rad)).toFixed(2),
+      y2: (100 - r2 * Math.cos(rad)).toFixed(2),
+      stroke: '#c7c7cc',
+      'stroke-width': i % 5 === 0 ? '2' : '1.4',
+      'stroke-linecap': 'round'
+    });
+    dialTicks.push(line);
+    dialSvg.appendChild(line);
+  }
+  const dialValEl = h('div', { className: 'mm-dial-value', id: 'mmDialReadout' }, '24.6°');
+  const dialDotArm = h('div', { className: 'mm-dial-dot-arm' });
+  const dialKnob = h('div', { className: 'mm-dial-knob' }, dialDotArm, dialValEl, h('span', { className: 'mm-dial-sub' }, '施术入路角度'));
+  dialKnob.style.position = 'absolute';
+
+  function updateRotaryDial(nextDegVal) {
+    dialAngle = Math.max(12.0, Math.min(36.0, Number(nextDegVal.toFixed(1))));
+    const norm = (dialAngle - 12.0) / 24.0;
+    const activeCount = Math.round(norm * 59);
+    const armDeg = -135 + norm * 270;
+    dialValEl.textContent = `${dialAngle.toFixed(1)}°`;
+    dialDotArm.style.transform = `rotate(${armDeg.toFixed(1)}deg)`;
+    dialTicks.forEach((ln, idx) => {
+      if (idx <= activeCount) {
+        const nearHead = activeCount - idx <= 3;
+        ln.setAttribute('stroke', nearHead ? '#1c1c1a' : '#4a4944');
+      } else {
+        ln.setAttribute('stroke', '#d1d0c9');
+      }
+    });
+  }
+  const dialWrap = h('div', { className: 'mm-dial-wrap', id: 'mmRotaryDialWrap', title: '点击或拖拽旋转瑞士表盘' }, dialSvg, dialKnob);
+  let dialDragging = false;
+  const setDialFromEvent = (ev) => {
+    const r = dialWrap.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let deg = (Math.atan2(ev.clientX - cx, -(ev.clientY - cy)) * 180) / Math.PI;
+    deg = Math.max(-135, Math.min(135, deg));
+    const norm = (deg + 135) / 270;
+    updateRotaryDial(12.0 + norm * 24.0);
+  };
+  dialWrap.addEventListener('pointerdown', (ev) => {
+    dialDragging = true;
+    try { dialWrap.setPointerCapture(ev.pointerId); } catch (_) {}
+    setDialFromEvent(ev);
+  });
+  dialWrap.addEventListener('pointermove', (ev) => { if (dialDragging) setDialFromEvent(ev); });
+  dialWrap.addEventListener('pointerup', () => { dialDragging = false; });
+  updateRotaryDial(24.6);
+
+  const dialTile = h(
+    'article',
+    { className: 'mm-bento-tile is-light' },
+    h('div', { className: 'mm-tile-top' }, h('span', { className: 'mm-tile-label' }, '03 · 瑞士 270° 旋钮表盘'), h('span', { className: 'mm-tile-label' }, '点击表盘调校')),
+    dialWrap,
+    h('p', { className: 'mm-tile-caption' }, '60 根放射刻度沿 270° 弧形排布，扫过刻度与中心等宽数字同步联动。')
+  );
+
+  // Tile 4 (Dark): 可变字体字重光波（纯黑白高对比，零霓虹）
+  const waveTile = h(
+    'article',
+    { className: 'mm-bento-tile is-dark' },
+    h('div', { className: 'mm-tile-top' }, h('span', { className: 'mm-tile-label' }, '04 · 可变字体字重光波'), h('span', { className: 'mm-tile-label' }, 'WGHT 220 → 860')),
+    h(
+      'div',
+      { className: 'mm-wave-stage' },
+      createWeightWaveNode('PRECISION', 'mm-wave-hero-word'),
+      h('span', { style: { fontSize: '12.5px', color: '#8e8e93', letterSpacing: '0.08em' } }, `${theme.enTitle} · ZERO NEON MONOCHROME`)
+    ),
+    h('p', { className: 'mm-tile-caption' }, '单字 span 实时响应高斯波函数，驱动 font-variation-settings wght 连续呼吸起伏。')
+  );
+
+  const instrumentSection = h(
+    'section',
+    { className: 'mm-instrument-section' },
+    h(
+      'div',
+      { className: 'mm-instrument-inner' },
+      h('div', { className: 'prod-chromatic-eyebrow' }, 'UI 4.0 MICRO-MECHANICS'),
+      h('h2', { className: 'prod-highlights-h2' }, '瑞士工业级交互实验室'),
+      h('div', { className: 'mm-instrument-bento' }, focalTile, stackTile, dialTile, waveTile)
+    )
+  );
+
+  mount(root, ribbon, scrollTrack, archSection, instrumentSection);
+}
+
+// ==================== 6. VIEW 4: Apple Store 全馆在线商店 (#shop/<key>) ====================
+function renderShopView() {
+  const root = document.getElementById('viewShop');
+  if (!root) return;
+  const activeCat = state.shopCategory || 'ALL';
+  const baseItems = getItemsByCategory(activeCat);
+  const subcats = ['ALL', ...new Set(baseItems.map((x) => x.subcat))];
+  if (!subcats.includes(state.shopSubcat)) state.shopSubcat = 'ALL';
+
+  const catMeta = activeCat === 'ALL' ? null : getCategoryMeta(activeCat);
+
+  const heroBanner = h(
+    'div',
+    { className: 'shop-hero-banner' },
+    h(
+      'div',
+      { className: 'shop-hero-inner' },
+      h(
+        'h1',
+        { className: 'shop-title-lockup' },
+        catMeta ? catMeta.label : '全馆医疗美学目录',
+        h('span', null, `${baseItems.length} 项透明定价`)
+      ),
+      h(
+        'div',
+        { className: 'shop-utility-links' },
+        h('button', { type: 'button', onClick: openSupportModal }, `需要顾问协助搭配？联系微信 ${WECHAT_ID} ›`),
+        catMeta ? h('button', { type: 'button', onClick: () => navigateCategory(catMeta.key) }, `进入 ${catMeta.shortLabel} 大展页 ›`) : null
+      )
+    ),
+    h(
+      'div',
+      { className: 'shop-anchor-bar' },
+      h(
+        'div',
+        { className: 'shop-cat-links' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: `shop-cat-link ${activeCat === 'ALL' ? 'active' : ''}`,
+            onClick: () => navigateShop('ALL')
+          },
+          `全部 (${CATALOG.items.length})`
+        ),
+        CATALOG.categories.map((c) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              className: `shop-cat-link ${activeCat === c.key ? 'active' : ''}`,
+              onClick: () => navigateShop(c.key)
+            },
+            `${c.shortLabel} (${c.count})`
+          )
+        )
+      )
+    )
+  );
+
+  // 水平白卡甄选货架 (apple-shelf-card)
+  const shelfItems = activeCat === 'ALL'
+    ? [
+        findItemById('surg-1'),
+        findItemById('dent-19'),
+        findItemById('visit-1'),
+        findItemById('derm-132'),
+        findItemById('derm-106'),
+        findItemById('bone-7')
+      ]
+    : baseItems.slice(0, 8);
+
+  const shelfSection = h(
+    'section',
+    { className: 'shop-shelf-wrap' },
+    h(
+      'div',
+      { className: 'shop-shelf-header' },
+      h('h2', { className: 'shop-shelf-heading' }, catMeta ? `${catMeta.shortLabel}热选推荐` : '五大分馆旗舰热选', h('span', null, ' 点击即可深入探索或直接配置'))
+    ),
+    h(
+      'div',
+      { className: 'shop-horizontal-shelf' },
+      shelfItems.map((item) => {
+        const cm = getCategoryMeta(item.category);
+        return h(
+          'article',
+          { className: 'apple-shelf-card', onClick: () => navigateBuy(item.id) },
+          h('div', { className: 'shelf-card-eyebrow' }, item.category === 'bone' ? '限时 5 折 · 韩国院长' : `${cm.shortLabel} · ${item.subcat}`),
+          h('h3', { className: 'shelf-card-title' }, item.name),
+          item.tagline ? h('p', { className: 'shop-card-char' }, item.tagline) : null,
+          h(
+            'div',
+            { className: 'shelf-card-photo' },
+            h('img', { src: item.imageUrl, alt: item.name, loading: 'lazy', decoding: 'async' }),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'shelf-explore-pill',
+                onClick: (ev) => {
+                  ev.stopPropagation();
+                  navigateProduct(item.id);
+                }
+              },
+              '深入探索'
+            )
+          ),
+          h(
+            'div',
+            { className: 'shelf-card-bottom' },
+            h(
+              'div',
+              { className: 'shelf-card-price' },
+              formatItemBadgePrice(item),
+              item.category === 'bone' && item.origPrice ? h('span', null, formatPrice(item.origPrice)) : null
+            ),
+            h('button', { type: 'button', className: 'apple-pill-solid sm' }, '选购')
+          )
+        );
+      })
+    )
+  );
+
+  // 细分筛选条 & 实时检索框 + 网格容器（单一委托微光交互）
+  const gridContainer = h('div', {
+    className: 'apple-shop-grid',
+    id: 'shopGridContainer',
+    onPointermove: (ev) => {
+      const card = ev.target.closest?.('.apple-shop-card');
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${ev.clientX - r.left}px`);
+      card.style.setProperty('--my', `${ev.clientY - r.top}px`);
+    }
+  });
+  const countLabel = h('span', { className: 'shop-count-label' });
+  const subcatRow = h('div', { className: 'shop-subcat-row' });
+
+  const searchInput = h('input', {
+    type: 'search',
+    placeholder: '在当前目录中搜索项目名称或部位…',
+    value: state.shopSearch,
+    onInput: (ev) => {
+      state.shopSearch = ev.target.value;
+      renderGridItems();
+    }
+  });
+
+  function renderSubcatPills() {
+    mount(
+      subcatRow,
+      subcats.map((sub) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            className: `shop-subcat-pill ${state.shopSubcat === sub ? 'active' : ''}`,
+            onClick: () => {
+              state.shopSubcat = sub;
+              renderSubcatPills();
+              renderGridItems();
+            }
+          },
+          sub === 'ALL' ? `全部细分 (${baseItems.length})` : sub
+        )
+      )
+    );
+  }
+
+  function renderGridItems() {
+    const q = (state.shopSearch || '').trim().toLowerCase();
+    const filtered = baseItems.filter((it) => {
+      if (state.shopSubcat !== 'ALL' && it.subcat !== state.shopSubcat) return false;
+      if (q && !matchesQueryWithSynonyms(`${it.name} ${it.subcat} ${it.brandCn} ${it.tagline} ${it.zone || ''}`, q)) return false;
+      return true;
+    });
+
+    countLabel.textContent = `当前显示 ${filtered.length} / ${baseItems.length} 项（全馆共 ${CATALOG.items.length} 项）`;
+
+    if (!filtered.length) {
+      mount(
+        gridContainer,
+        h(
+          'div',
+          { style: { gridColumn: '1 / -1', textAlign: 'center', padding: '48px 16px', color: '#6e6e73' } },
+          '没有找到符合条件的项目，请清空关键词或切换分馆筛选。'
+        )
+      );
+      return;
+    }
+
+    mount(
+      gridContainer,
+      filtered.map((item) => {
+        const cm = getCategoryMeta(item.category);
+        return h(
+          'article',
+          { className: 'apple-shop-card', onClick: () => navigateBuy(item.id) },
+          h(
+            'div',
+            { className: 'shop-card-top' },
+            h('span', { className: 'shop-card-eyebrow' }, item.category === 'bone' ? '限时 5 折专享' : item.subcat),
+            h('span', { className: 'shop-card-brand' }, cm.shortLabel)
+          ),
+          h('h3', { className: 'shop-card-title' }, item.name),
+          item.tagline ? h('p', { className: 'shop-card-char' }, item.tagline) : null,
+          h(
+            'div',
+            { className: 'shop-card-photo' },
+            h('img', { src: item.imageUrl, alt: item.name, loading: 'lazy', decoding: 'async' }),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'shelf-explore-pill',
+                onClick: (ev) => {
+                  ev.stopPropagation();
+                  navigateProduct(item.id);
+                }
+              },
+              '深入探索'
+            )
+          ),
+          h('div', { className: 'shop-card-specs-line' }, `${item.unit}${item.priceNote ? ` · ${item.priceNote}` : ''}`),
+          h(
+            'div',
+            { className: 'shop-card-footer' },
+            h(
+              'div',
+              null,
+              h('span', { className: 'shop-card-price-main' }, formatItemBadgePrice(item)),
+              item.category === 'bone' && item.origPrice ? h('span', { className: 'shop-card-price-retail' }, formatPrice(item.origPrice)) : null
+            ),
+            h('button', { type: 'button', className: 'apple-pill-solid sm' }, item.category === 'bone' ? '选院长' : '选购')
+          )
+        );
+      })
+    );
+  }
+
+  renderSubcatPills();
+  renderGridItems();
+
+  const filterControls = h(
+    'div',
+    { className: 'shop-filter-controls' },
+    subcatRow,
+    h(
+      'div',
+      { className: 'shop-search-row' },
+      h(
+        'div',
+        { className: 'shop-inline-search' },
+        svgEl('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: '#86868b', 'stroke-width': 2 }, [
+          svgEl('circle', { cx: 11, cy: 11, r: 7 }),
+          svgEl('path', { d: 'm20 20-3.5-3.5' })
+        ]),
+        searchInput
+      ),
+      countLabel
+    )
+  );
+
+  mount(root, heroBanner, shelfSection, filterControls, h('section', { className: 'shop-all-section' }, gridContainer));
+}
+
+// ==================== 7. VIEW 5: 双栏粘性配置购买页 (#buy/<id>) ====================
+// 核心要求：5 位韩国磨骨博士院长实名资质卡片【仅在此购买配置器内联展示】！
+function renderBuyView(itemId) {
+  const root = document.getElementById('viewBuy');
+  if (!root) return;
+  const item = findItemById(itemId);
+  const meta = getCategoryMeta(item.category);
+  const cfg = state.buyConfig;
+  if (item.category === 'surgery') {
+    if (item.anesthesia === 'none') cfg.anesthesia = 'none';
+    else if (!cfg.anesthesia || cfg.anesthesia === 'none') cfg.anesthesia = item.anesthesia || 'local';
+  } else {
+    cfg.anesthesia = 'none';
+  }
+  if (!cfg.consumables || typeof cfg.consumables !== 'object') cfg.consumables = {};
+  const director = findDirectorById(cfg.directorId);
+  const initBd = computeExtrasBreakdown(item, cfg);
+  const total = initBd.grandTotal;
+  const totalOrig = initBd.origPrice ? Number((initBd.origPrice * cfg.quantity).toFixed(2)) : null;
+
+  // 左侧粘性高定解剖/药械图谱画框 + 靶区/原理/恢复期三联临床读数
+  const isSlideSpec = cfg.slideIndex === 1;
+  const clinicalMetrics = h(
+    'div',
+    { className: 'buy-clinical-triad' },
+    h('div', { className: 'buy-triad-cell' }, h('span', { className: 'buy-triad-lbl' }, '作用靶区'), h('strong', { className: 'buy-triad-val' }, item.zone || item.subcat)),
+    h('div', { className: 'buy-triad-cell' }, h('span', { className: 'buy-triad-lbl' }, '参考周期'), h('strong', { className: 'buy-triad-val' }, item.recovery || '面诊评估后定案'))
+  );
+
+  const galleryFrame = h(
+    'div',
+    { className: 'buy-gallery-sticky' },
+    h(
+      'div',
+      { className: 'buy-gallery-frame' },
+      h('div', { className: 'buy-gallery-spec-pill' }, `${meta.shortLabel} · ${item.subcat}`),
+      isSlideSpec
+        ? h(
+            'div',
+            { className: 'buy-gallery-spec-slide' },
+            h('div', { className: 'buy-gallery-spec-card' }, h('div', { className: 'buy-gallery-spec-label' }, '作用部位与施术原理'), h('div', { className: 'buy-gallery-spec-val' }, `${item.zone || item.subcat} — ${item.mechanism || item.tagline}`)),
+            h('div', { className: 'buy-gallery-spec-card' }, h('div', { className: 'buy-gallery-spec-label' }, '费用公开与到院零额外收费承诺'), h('div', { className: 'buy-gallery-spec-val' }, meta.note)),
+            h('div', { className: 'buy-gallery-spec-card' }, h('div', { className: 'buy-gallery-spec-label' }, '专属顾问微信'), h('div', { className: 'buy-gallery-spec-val' }, `${WECHAT_ID} · 支持预约排期与当面验真`))
+          )
+        : h(
+            'div',
+            { className: 'buy-gallery-photo-stage' },
+            h('img', { src: item.imageUrl, alt: item.name, className: 'buy-gallery-img', id: 'buyGalleryImg' })
+          ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'buy-gallery-arrow prev',
+          'aria-label': '上一张',
+          onClick: () => {
+            cfg.slideIndex = cfg.slideIndex === 0 ? 1 : 0;
+            renderBuyView(item.id);
+          }
+        },
+        '‹'
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'buy-gallery-arrow next',
+          'aria-label': '下一张',
+          onClick: () => {
+            cfg.slideIndex = cfg.slideIndex === 0 ? 1 : 0;
+            renderBuyView(item.id);
+          }
+        },
+        '›'
+      ),
+      h(
+        'div',
+        { className: 'buy-gallery-dots' },
+        h('button', { type: 'button', className: `buy-gallery-dot ${cfg.slideIndex === 0 ? 'active' : ''}`, onClick: () => { cfg.slideIndex = 0; renderBuyView(item.id); } }),
+        h('button', { type: 'button', className: `buy-gallery-dot ${cfg.slideIndex === 1 ? 'active' : ''}`, onClick: () => { cfg.slideIndex = 1; renderBuyView(item.id); } })
+      )
+    ),
+    clinicalMetrics
+  );
+
+  // 鼠标 3D 微倾斜画框交互
+  const photoImg = galleryFrame.querySelector('#buyGalleryImg');
+  const stageEl = galleryFrame.querySelector('.buy-gallery-photo-stage');
+  if (photoImg && stageEl) {
+    stageEl.addEventListener('pointermove', (ev) => {
+      const r = stageEl.getBoundingClientRect();
+      const nx = ((ev.clientX - r.left) / r.width - 0.5) * 2;
+      const ny = ((ev.clientY - r.top) / r.height - 0.5) * 2;
+      photoImg.style.transform = `perspective(860px) rotateY(${(nx * 6).toFixed(2)}deg) rotateX(${(-ny * 5).toFixed(2)}deg)`;
+    });
+    stageEl.addEventListener('pointerleave', () => {
+      photoImg.style.transform = '';
+    });
+  }
+
+  // 右侧：顶部始终展示行前总价翻页板；摘要卡内按全款或定金显示实付
+  const getDisplayedAmount = (totalAmt) => totalAmt;
+  const getSummaryPayAmount = (totalAmt) => (totalAmt > 2000 && cfg.payMode === 'deposit' ? 2000 : totalAmt);
+  let prevFormatted = formatPrice(getDisplayedAmount(total));
+  const flapMount = h('div', { id: 'buySplitFlapPrice' }, buildSplitFlapCells(prevFormatted, prevFormatted));
+  const origPriceEl = totalOrig ? h('span', { className: 'buy-flap-orig', id: 'buyOrigPriceText' }, `原价 ${formatPrice(totalOrig)}`) : h('span', { className: 'buy-flap-orig', id: 'buyOrigPriceText', style: { display: 'none' } });
+  const summaryTotalEl = h('div', { className: 'buy-summary-total' }, formatPrice(getSummaryPayAmount(total)));
+  const summaryHeadlineEl = h(
+    'div',
+    { className: 'buy-summary-headline' },
+    total > 2000 && cfg.payMode === 'deposit' ? `本次定金 · 总价 ${formatPrice(total)}` : '本次实付'
+  );
+  const receiptBreakdownEl = h('div', { className: 'buy-receipt-breakdown', id: 'buyReceiptBreakdown' });
+
+  function renderReceiptBreakdown(bd) {
+    const hasExtras = item.category === 'surgery' && (bd.anesFee > 0 || bd.consumableLines.length > 0 || bd.comboItems.length > 1);
+    if (!hasExtras) {
+      receiptBreakdownEl.replaceChildren();
+      receiptBreakdownEl.style.display = 'none';
+      return;
+    }
+    receiptBreakdownEl.style.display = 'flex';
+    const rows = [];
+    if (bd.comboItems.length > 1) {
+      bd.comboItems.forEach((ci) => {
+        rows.push(
+          h(
+            'div',
+            { className: 'buy-receipt-row' },
+            h('span', null, ci.comboShortName || ci.name),
+            h('strong', null, formatPrice(ci.price))
+          )
+        );
+      });
+      if (bd.eyeComboSaved > 0) {
+        rows.push(
+          h(
+            'div',
+            { className: 'buy-receipt-row is-accent' },
+            h('span', null, '组合多选 · 比单做立省'),
+            h('strong', { style: { color: '#0071e3' } }, `-${formatPrice(bd.eyeComboSaved)}`)
+          )
+        );
+      }
+    } else {
+      rows.push(
+        h(
+          'div',
+          { className: 'buy-receipt-row' },
+          h('span', null, `${item.name}${cfg.quantity > 1 && isQuantitySelectableItem(item) ? ` × ${cfg.quantity}` : ''}`),
+          h('strong', null, formatPrice(bd.baseTotal))
+        )
+      );
+    }
+    bd.consumableLines.forEach((c) => {
+      rows.push(
+        h(
+          'div',
+          { className: 'buy-receipt-row' },
+          h('span', null, `${c.name}${c.qty > 1 ? ` × ${c.qty}${c.unit}` : ''}`),
+          h('strong', null, `+${formatPrice(c.lineTotal)}`)
+        )
+      );
+    });
+    if (bd.anesFee > 0) {
+      rows.push(
+        h(
+          'div',
+          { className: 'buy-receipt-row' },
+          h('span', null, bd.anesLabel),
+          h('strong', null, `+${formatPrice(bd.anesFee)}`)
+        )
+      );
+    }
+    rows.push(
+      h('div', { className: 'buy-receipt-divider' }),
+      h(
+        'div',
+        { className: 'buy-receipt-row' },
+        h('span', null, '总计（到院零额外收费）'),
+        h('strong', null, formatPrice(bd.grandTotal))
+      )
+    );
+    mount(receiptBreakdownEl, rows);
+  }
+  renderReceiptBreakdown(initBd);
+
+  const initPlan = computePaymentPlan(total, [item.category], cfg.payMode);
+  const alipayActionBtn = h('button', { type: 'button', className: 'buy-btn-primary', id: 'buyAlipayPayBtn' }, initPlan.actionLabel);
+  const payModeNoticeEl = h('div', { style: { fontSize: '12px', color: '#6e6e73', marginTop: '2px' } }, initPlan.balanceNotice);
+
+  const payModeContainer = h('div', { id: 'buyPayModeMount' });
+
+  function renderPayModeToggle(nextTotal) {
+    if (nextTotal <= 2000) {
+      payModeContainer.replaceChildren();
+      payModeContainer.style.display = 'none';
+      return;
+    }
+    payModeContainer.style.display = 'block';
+    const depPlan = computePaymentPlan(nextTotal, [item.category], 'deposit');
+    const options = [
+      { key: 'deposit', title: '定金 ¥2,000', sub: `尾款 ${formatPrice(depPlan.balance)} ${depPlan.tailWhere}` },
+      { key: 'full', title: `全款 ${formatPrice(nextTotal)}`, sub: '一次付清' }
+    ];
+    mount(
+      payModeContainer,
+      h('h2', { className: 'buy-step-heading' }, '付款方式'),
+      h(
+        'div',
+        { className: 'buy-paymode-grid' },
+        options.map((opt) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              className: `buy-paymode-card ${cfg.payMode === opt.key ? 'selected' : ''}`,
+              onClick: () => {
+                if (cfg.payMode === opt.key) return;
+                cfg.payMode = opt.key;
+                refreshLiveBuyPrice(true);
+              }
+            },
+            h('strong', null, opt.title),
+            h('span', null, opt.sub)
+          )
+        )
+      )
+    );
+  }
+
+  function syncPaymentUi(nextTotal) {
+    const p = computePaymentPlan(nextTotal, [item.category], cfg.payMode);
+    alipayActionBtn.textContent = p.actionLabel;
+    payModeNoticeEl.textContent = p.balanceNotice || '';
+    payModeNoticeEl.style.display = p.balanceNotice ? 'block' : 'none';
+    renderPayModeToggle(nextTotal);
+  }
+
+  renderPayModeToggle(total);
+  if (!initPlan.balanceNotice) payModeNoticeEl.style.display = 'none';
+
+  alipayActionBtn.addEventListener('click', () => {
+    const bd = computeExtrasBreakdown(item, cfg);
+    const nextTotal = bd.grandTotal;
+    const p = computePaymentPlan(nextTotal, [item.category], cfg.payMode);
+    if (p.mode === 'free') {
+      openSupportModal();
+      return;
+    }
+    const qtyForSpec = isQuantitySelectableItem(item) ? cfg.quantity : 1;
+    openAlipayModal({
+      title: bd.comboItems.length > 1 ? `${item.comboShortName || item.name}等 ${bd.comboItems.length} 项` : item.name,
+      spec: qtyForSpec > 1 ? `${bd.fullSpecLabel} × ${qtyForSpec}` : bd.fullSpecLabel,
+      total: nextTotal,
+      categories: [item.category],
+      payMode: cfg.payMode,
+      note: cfg.note.trim()
+    });
+  });
+
+  function refreshLiveBuyPrice(withFlip = true) {
+    const bd = computeExtrasBreakdown(item, cfg);
+    const nextTotal = bd.grandTotal;
+    const topFormatted = formatPrice(getDisplayedAmount(nextTotal));
+    const payFormatted = formatPrice(getSummaryPayAmount(nextTotal));
+    const nextOrig = bd.origPrice ? Number((bd.origPrice * (isQuantitySelectableItem(item) ? cfg.quantity : 1)).toFixed(2)) : null;
+
+    mount(flapMount, buildSplitFlapCells(topFormatted, withFlip ? prevFormatted : topFormatted));
+    prevFormatted = topFormatted;
+    if (nextOrig) {
+      origPriceEl.textContent = `原价 ${formatPrice(nextOrig)}`;
+      origPriceEl.style.display = 'inline';
+    } else {
+      origPriceEl.style.display = 'none';
+    }
+    summaryTotalEl.textContent = payFormatted;
+    summaryHeadlineEl.textContent = nextTotal > 2000 && cfg.payMode === 'deposit'
+      ? `本次定金 · 总价 ${formatPrice(nextTotal)}`
+      : '本次实付';
+    renderReceiptBreakdown(bd);
+    syncPaymentUi(nextTotal);
+    const pill = galleryFrame.querySelector('.buy-gallery-spec-pill');
+    if (pill) pill.textContent = `${meta.shortLabel} · ${item.subcat}`;
+  }
+
+  // 第一步配置区块：磨骨内联 5 大韩国院长 + 资历卡片；GSD 双选；其余分馆透明单选说明
+  const step1Nodes = [];
+  if (item.category === 'bone' && item.directorPrices) {
+    const bioContainer = h('div', { id: 'buyDirectorBioWrap' });
+
+    function renderDirectorBioCard(dir) {
+      mount(
+        bioContainer,
+        h(
+          'div',
+          { className: 'buy-director-bio-card' },
+          h(
+            'div',
+            { className: 'buy-director-bio-head' },
+            h(
+              'div',
+              null,
+              h('div', { className: 'buy-director-bio-name' }, dir.name, h('span', null, `${dir.kr} · ${dir.en}`)),
+              h('div', { className: 'buy-director-bio-role' }, `${dir.title} · ${dir.hospital}`)
+            ),
+            h('span', { className: 'buy-director-bio-badge' }, dir.badge)
+          ),
+          h('p', { className: 'buy-director-quote' }, `“${dir.quote}”`),
+          h(
+            'ul',
+            { className: 'buy-director-creds' },
+            dir.credentials.map((c) => h('li', null, c))
+          ),
+          h(
+            'div',
+            { className: 'buy-director-specs' },
+            dir.specialties.map((s) => h('span', { className: 'buy-director-spec-pill' }, s))
+          )
+        )
+      );
+    }
+
+    const dirStack = h(
+      'div',
+      { className: 'buy-option-stack' },
+      CATALOG.directors.map((dir) => {
+        const dp = item.directorPrices[dir.id] || { origPrice: item.origPrice, price: item.price };
+        const btn = h(
+          'button',
+          {
+            type: 'button',
+            className: `buy-selector-card ${cfg.directorId === dir.id ? 'selected' : ''}`,
+            onClick: () => {
+              cfg.directorId = dir.id;
+              dirStack.querySelectorAll('.buy-selector-card').forEach((b, bi) => {
+                b.classList.toggle('selected', CATALOG.directors[bi].id === dir.id);
+              });
+              renderDirectorBioCard(dir);
+              refreshLiveBuyPrice(true);
+            }
+          },
+          h(
+            'div',
+            null,
+            h('div', { className: 'buy-selector-title' }, `${dir.name} 院长`),
+            h('div', { className: 'buy-selector-sub' }, `${dir.almaMater} · ${dir.years}`)
+          ),
+          h(
+            'div',
+            { className: 'buy-selector-price' },
+            h('strong', null, `${formatPrice(dp.price)} (5折)`),
+            h('small', null, `原价 ${formatPrice(dp.origPrice)}`)
+          )
+        );
+        return btn;
+      })
+    );
+
+    renderDirectorBioCard(director);
+    step1Nodes.push(
+      h('h2', { className: 'buy-step-heading' }, '1. 选择韩国主刀院长 ', h('span', null, '全系磨骨限时 5 折')),
+      dirStack,
+      bioContainer
+    );
+  } else {
+    const gsd = parseGsdTier(item);
+    if (gsd) {
+      const gsdStack = h(
+        'div',
+        { className: 'buy-option-stack' },
+        [
+          { key: 'single', title: '单次体验疗程', sub: '随来随做 · 按次计费', price: gsd.single },
+          { key: 'annual', title: '全年畅享年卡', sub: '周期维养更从容 · 一年内有效', price: gsd.annual }
+        ].map((opt) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              className: `buy-selector-card ${cfg.tier === opt.key ? 'selected' : ''}`,
+              onClick: () => {
+                cfg.tier = opt.key;
+                gsdStack.querySelectorAll('.buy-selector-card').forEach((b, bi) => {
+                  b.classList.toggle('selected', (bi === 1 ? 'annual' : 'single') === cfg.tier);
+                });
+                refreshLiveBuyPrice(true);
+              }
+            },
+            h('div', null, h('div', { className: 'buy-selector-title' }, opt.title), h('div', { className: 'buy-selector-sub' }, opt.sub)),
+            h('div', { className: 'buy-selector-price' }, h('strong', null, formatPrice(opt.price)), h('small', null, opt.key === 'annual' ? '年卡' : '单次'))
+          )
+        )
+      );
+      step1Nodes.push(h('h2', { className: 'buy-step-heading' }, '1. 选择疗程规格 ', h('span', null, '支持单次与年卡双选')), gsdStack);
+    } else if (item.category === 'surgery' && item.anesthesia !== 'none') {
+      if (item.eyeComboEligible) {
+        const comboMount = h('div', { className: 'buy-combo-section', id: 'buyEyeComboSection' });
+        const allEyeCandidates = CATALOG.items.filter((x) => {
+          if (!x.eyeComboEligible || x.id === item.id) return false;
+          if (item.id === 'surg-1' && x.id === 'surg-2') return false;
+          if (item.id === 'surg-2' && x.id === 'surg-1') return false;
+          return true;
+        });
+
+        function renderEyeComboSection() {
+          if (!Array.isArray(cfg.comboItemIds)) cfg.comboItemIds = [];
+          const selectedSet = new Set(cfg.comboItemIds);
+          const currentEyeItems = [item, ...allEyeCandidates.filter((c) => selectedSet.has(c.id))];
+          const curComboRes = computeEyeComboPrice(currentEyeItems);
+
+          const cards = allEyeCandidates.map((cand) => {
+            const isSel = selectedSet.has(cand.id);
+            let deltaVal;
+            if (isSel) {
+              const withoutItems = [item, ...allEyeCandidates.filter((c) => selectedSet.has(c.id) && c.id !== cand.id)];
+              deltaVal = curComboRes.finalTotal - computeEyeComboPrice(withoutItems).finalTotal;
+            } else {
+              const cleaned = currentEyeItems.filter((c) => !((cand.id === 'surg-1' && c.id === 'surg-2') || (cand.id === 'surg-2' && c.id === 'surg-1')));
+              deltaVal = computeEyeComboPrice([...cleaned, cand]).finalTotal - computeEyeComboPrice(cleaned).finalTotal;
+            }
+            const deltaText = deltaVal >= 0 ? `+${formatPrice(deltaVal)}` : formatPrice(deltaVal);
+            return h(
+              'button',
+              {
+                type: 'button',
+                className: `buy-combo-card ${isSel ? 'selected' : ''}`,
+                dataset: { comboId: cand.id },
+                onClick: () => {
+                  const nextSet = new Set(cfg.comboItemIds || []);
+                  if (nextSet.has(cand.id)) {
+                    nextSet.delete(cand.id);
+                  } else {
+                    if (cand.id === 'surg-1') nextSet.delete('surg-2');
+                    if (cand.id === 'surg-2') nextSet.delete('surg-1');
+                    nextSet.add(cand.id);
+                  }
+                  cfg.comboItemIds = [...nextSet];
+                  renderEyeComboSection();
+                  refreshLiveBuyPrice(true);
+                }
+              },
+              h(
+                'div',
+                { className: 'buy-cons-name-wrap' },
+                h('span', { className: 'buy-cons-check', 'aria-hidden': 'true' }),
+                h('span', { className: 'buy-cons-name' }, cand.comboShortName || cand.name)
+              ),
+              h('span', { className: 'buy-combo-delta' }, deltaText)
+            );
+          });
+
+          mount(
+            comboMount,
+            h(
+              'div',
+              { className: 'buy-consumable-head' },
+              h('h2', { className: 'buy-step-heading' }, '加选眼部项目 ', h('span', null, '多选比单做立省')),
+              curComboRes.saved > 0
+                ? h('span', { className: 'buy-combo-saving-pill', id: 'eyeComboSavedPill' }, `比单做省 ${formatPrice(curComboRes.saved)}`)
+                : null
+            ),
+            h('div', { className: 'buy-combo-grid' }, cards)
+          );
+        }
+
+        renderEyeComboSection();
+        step1Nodes.push(comboMount);
+      }
+
+      const anesGrid = h('div', { className: 'buy-anesthesia-grid' });
+      const anesOptions = [
+        { key: 'local', title: '局麻 · ¥380' },
+        { key: 'general', title: '全麻 · ¥1,980' }
+      ];
+      function renderAnesCards() {
+        mount(
+          anesGrid,
+          anesOptions.map((opt) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                className: `buy-anes-card ${cfg.anesthesia === opt.key ? 'selected' : ''}`,
+                dataset: { anesthesiaKey: opt.key },
+                onClick: () => {
+                  if (cfg.anesthesia === opt.key) return;
+                  cfg.anesthesia = opt.key;
+                  renderAnesCards();
+                  refreshLiveBuyPrice(true);
+                }
+              },
+              h(
+                'div',
+                { className: 'buy-anes-top' },
+                h('strong', null, opt.title),
+                item.anesthesia === opt.key ? h('span', { className: 'buy-rec-badge' }, '推荐') : null
+              )
+            )
+          )
+        );
+      }
+      renderAnesCards();
+      step1Nodes.push(
+        h('h2', { className: 'buy-step-heading' }, '麻醉与体检 ', h('span', null, '同台仅收一次')),
+        anesGrid
+      );
+
+      const allGroups = CATALOG.consumables || [];
+      const itemGroups = (item.consumableGroups || []).map((k) => allGroups.find((g) => g.key === k)).filter(Boolean);
+      const primaryMainGroups = itemGroups.filter((g) => g.key !== 'other' && !g.secondary);
+      const secondaryGroups = [
+        ...itemGroups.filter((g) => g.key !== 'other' && g.secondary),
+        allGroups.find((g) => g.key === 'other')
+      ].filter(Boolean);
+
+      if (primaryMainGroups.length || secondaryGroups.length) {
+        const consumableMount = h('div', { className: 'buy-consumable-section', id: 'buyConsumableSection' });
+
+        function renderConsumableCard(sku, grp) {
+          const isSingle = grp.mode === 'single';
+          const curQty = (cfg.consumables && Number(cfg.consumables[sku.id])) || 0;
+          const isSelected = curQty > 0;
+          return h(
+            'div',
+            {
+              role: 'button',
+              tabIndex: 0,
+              className: `buy-consumable-card ${isSelected ? 'selected' : ''}`,
+              dataset: { cid: sku.id, groupKey: grp.key },
+              onClick: () => {
+                if (!cfg.consumables) cfg.consumables = {};
+                if (isSingle) {
+                  (grp.items || []).forEach((s) => {
+                    if (s.id !== sku.id) delete cfg.consumables[s.id];
+                  });
+                  if (isSelected) delete cfg.consumables[sku.id];
+                  else cfg.consumables[sku.id] = 1;
+                } else {
+                  if (isSelected) delete cfg.consumables[sku.id];
+                  else cfg.consumables[sku.id] = 1;
+                }
+                renderConsumablesSection();
+                refreshLiveBuyPrice(true);
+              }
+            },
+            h(
+              'div',
+              { className: 'buy-cons-row' },
+              h(
+                'div',
+                { className: 'buy-cons-name-wrap' },
+                h('span', { className: isSingle ? 'buy-cons-radio' : 'buy-cons-check', 'aria-hidden': 'true' }),
+                h('span', { className: 'buy-cons-name', title: sku.name }, sku.name)
+              ),
+              h('span', { className: 'buy-cons-price' }, `${formatPrice(sku.price)}${sku.unit ? `/${sku.unit}` : ''}`)
+            ),
+            !isSingle && sku.qtySelectable && isSelected
+              ? h(
+                  'div',
+                  { className: 'buy-cons-stepper', onClick: (ev) => ev.stopPropagation() },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      'aria-label': '减少耗材数量',
+                      onClick: (ev) => {
+                        ev.stopPropagation();
+                        if (curQty <= 1) delete cfg.consumables[sku.id];
+                        else cfg.consumables[sku.id] = curQty - 1;
+                        renderConsumablesSection();
+                        refreshLiveBuyPrice(true);
+                      }
+                    },
+                    '−'
+                  ),
+                  h('span', { className: 'buy-cons-qty-val' }, `${curQty} ${sku.unit || '根'}`),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      'aria-label': '增加耗材数量',
+                      onClick: (ev) => {
+                        ev.stopPropagation();
+                        if (curQty < 20) cfg.consumables[sku.id] = curQty + 1;
+                        renderConsumablesSection();
+                        refreshLiveBuyPrice(true);
+                      }
+                    },
+                    '+'
+                  )
+                )
+              : null
+          );
+        }
+
+        function renderConsumableGroup(grp) {
+          return [
+            h(
+              'div',
+              { className: 'buy-group-head' },
+              h('div', { className: 'buy-consumable-group-title' }, grp.label),
+              h('span', { className: 'buy-group-mode-tag' }, grp.mode === 'single' ? '单选' : '可多选')
+            ),
+            h('div', { className: 'buy-consumable-grid' }, (grp.items || []).map((sku) => renderConsumableCard(sku, grp)))
+          ];
+        }
+
+        function renderConsumablesSection() {
+          const nodes = [];
+          const primarySelectedCount = primaryMainGroups.reduce(
+            (s, grp) => s + (grp.items || []).filter((sku) => Number((cfg.consumables || {})[sku.id]) > 0).length,
+            0
+          );
+          if (primaryMainGroups.length) {
+            nodes.push(
+              h(
+                'div',
+                { className: 'buy-consumable-head' },
+                h('h2', { className: 'buy-step-heading' }, '原厂耗材 ', h('span', null, '扫码验真')),
+                primarySelectedCount > 0 ? h('span', { className: 'buy-consumable-badge' }, `已选 ${primarySelectedCount} 项`) : null
+              )
+            );
+            primaryMainGroups.forEach((grp) => nodes.push(...renderConsumableGroup(grp)));
+          }
+
+          if (secondaryGroups.length) {
+            const secSelectedCount = secondaryGroups.reduce(
+              (s, grp) => s + (grp.items || []).filter((sku) => Number((cfg.consumables || {})[sku.id]) > 0).length,
+              0
+            );
+            nodes.push(
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'buy-other-toggle',
+                  onClick: () => {
+                    cfg.otherConsumablesOpen = !cfg.otherConsumablesOpen;
+                    renderConsumablesSection();
+                  }
+                },
+                h('span', null, `更多耗材（按需）${secSelectedCount ? ` · 已选 ${secSelectedCount} 项` : ''}`),
+                h('span', null, cfg.otherConsumablesOpen ? '收起 ▴' : '展开 ▾')
+              )
+            );
+            if (cfg.otherConsumablesOpen) {
+              nodes.push(
+                h(
+                  'div',
+                  { className: 'buy-other-drawer' },
+                  secondaryGroups.flatMap(renderConsumableGroup)
+                )
+              );
+            }
+          }
+          mount(consumableMount, nodes);
+        }
+
+        renderConsumablesSection();
+        step1Nodes.push(consumableMount);
+      }
+    }
+  }
+
+  // 紧凑三行高浓缩指南：术前 / 术后 / 避坑
+  const guide = item.guide || {};
+  const briefGuideEl = h(
+    'div',
+    { className: 'buy-brief-guide' },
+    [
+      { label: '术前', text: guide.pre || '避开生理期，素颜按约定时间就诊即可。', cls: '' },
+      { label: '术后', text: guide.post || (item.recovery || '遵医嘱冰敷护理，忌烟酒辛辣与暴晒。'), cls: '' },
+      { label: '避坑', text: guide.pitfall || '认准当面扫码验真，拒绝盲目加项与过量堆积。', cls: 'is-pitfall' }
+    ].map((row) =>
+      h(
+        'div',
+        { className: `buy-brief-row ${row.cls}`.trim() },
+        h('span', { className: 'buy-brief-tag' }, row.label),
+        h('span', { className: 'buy-brief-text' }, row.text)
+      )
+    )
+  );
+
+  // 备注与操作按钮（常规手术/磨骨隐藏无意义数量步进器）
+  const allowQty = isQuantitySelectableItem(item);
+  const qtyDisplay = h('span', null, String(cfg.quantity));
+  const noteInput = h('input', {
+    type: 'text',
+    className: 'buy-note-input',
+    placeholder: '选填备注（如期望时间）',
+    value: cfg.note,
+    onInput: (ev) => {
+      cfg.note = ev.target.value;
+    }
+  });
+
+  function addCurrentToBag() {
+    const anesVal = item.category === 'surgery' ? cfg.anesthesia : 'none';
+    const consCopy = item.category === 'surgery' ? { ...(cfg.consumables || {}) } : {};
+    const consKey = serializeConsumablesKey(consCopy);
+    const comboCopy = item.eyeComboEligible ? [...(cfg.comboItemIds || [])] : [];
+    const comboKey = serializeComboIdsKey(comboCopy);
+    const qtyToAdd = allowQty ? cfg.quantity : 1;
+
+    const existing = state.bag.find(
+      (x) =>
+        x.itemId === item.id &&
+        x.directorId === (item.category === 'bone' ? cfg.directorId : '') &&
+        x.tier === cfg.tier &&
+        (x.anesthesia || 'none') === anesVal &&
+        serializeConsumablesKey(x.consumables || {}) === consKey &&
+        serializeComboIdsKey(x.comboItemIds || []) === comboKey
+    );
+    if (existing) {
+      if (allowQty) existing.quantity += qtyToAdd;
+      else existing.note = cfg.note.trim();
+    } else {
+      state.bag.push({
+        itemId: item.id,
+        directorId: item.category === 'bone' ? cfg.directorId : '',
+        tier: cfg.tier,
+        anesthesia: anesVal,
+        consumables: consCopy,
+        comboItemIds: comboCopy,
+        quantity: qtyToAdd,
+        note: cfg.note.trim()
+      });
+    }
+    saveBag();
+    const bagBtn = document.getElementById('navBagBtn');
+    if (bagBtn) {
+      bagBtn.classList.remove('is-pulsing');
+      void bagBtn.offsetWidth;
+      bagBtn.classList.add('is-pulsing');
+    }
+    showToast(`已将「${item.name}」加入组合清单`);
+    toggleBagFlyout();
+  }
+
+  const step2Node = allowQty
+    ? h(
+        'div',
+        null,
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '12px' } },
+          h('span', { style: { fontSize: '14px', fontWeight: '600' } }, '预约数量'),
+          h(
+            'div',
+            { className: 'qty-stepper' },
+            h('button', { type: 'button', onClick: () => { if (cfg.quantity > 1) { cfg.quantity--; qtyDisplay.textContent = String(cfg.quantity); refreshLiveBuyPrice(true); } } }, '−'),
+            qtyDisplay,
+            h('button', { type: 'button', onClick: () => { if (cfg.quantity < 20) { cfg.quantity++; qtyDisplay.textContent = String(cfg.quantity); refreshLiveBuyPrice(true); } } }, '+')
+          )
+        ),
+        noteInput
+      )
+    : h('div', null, noteInput);
+
+  const summaryBox = h(
+    'div',
+    { className: 'buy-summary-box' },
+    summaryHeadlineEl,
+    summaryTotalEl,
+    receiptBreakdownEl,
+    payModeNoticeEl,
+    h(
+      'div',
+      { className: 'buy-btn-row' },
+      h('button', { type: 'button', className: 'buy-btn-secondary', onClick: addCurrentToBag }, '加入组合清单'),
+      alipayActionBtn
+    ),
+    h('div', { className: 'buy-trust-whisper' }, '未施术随时全额退 · 到院零额外收费')
+  );
+
+  const headerSection = h(
+    'div',
+    { className: 'buy-page-header' },
+    h('button', { type: 'button', className: 'buy-back-btn', onClick: () => navigateCategory(item.category) }, `‹ 返回 ${meta.shortLabel} 目录`),
+    h('div', { className: 'buy-page-eyebrow' }, `${meta.label} · ${item.subcat}`),
+    h('h1', { className: 'buy-page-title' }, item.name),
+    h('p', { className: 'buy-page-subtitle' }, item.tagline || meta.subtitle),
+    h('div', { className: 'buy-flap-price-wrap' }, h('span', { className: 'buy-flap-label' }, '总计'), flapMount, origPriceEl)
+  );
+
+  // 同类推荐 4 卡
+  const related = getItemsByCategory(item.category).filter((x) => x.id !== item.id).slice(0, 4);
+  const relatedSection = related.length
+    ? h(
+        'section',
+        { className: 'buy-related-section' },
+        h('h2', { style: { fontSize: '26px', fontWeight: '600', textAlign: 'center' } }, `更多 ${meta.shortLabel} 热门方案`),
+        h(
+          'div',
+          { className: 'buy-related-grid' },
+          related.map((r) =>
+            h(
+              'article',
+              { className: 'apple-shop-card', onClick: () => navigateBuy(r.id) },
+              h('div', { className: 'shop-card-top' }, h('span', { className: 'shop-card-eyebrow' }, r.subcat)),
+              h('h3', { className: 'shop-card-title' }, r.name),
+              h('div', { className: 'shop-card-photo' }, h('img', { src: r.imageUrl, alt: r.name, loading: 'lazy' })),
+              h('div', { className: 'shop-card-footer' }, h('span', { className: 'shop-card-price-main' }, formatItemBadgePrice(r)), h('button', { type: 'button', className: 'apple-pill-solid sm' }, '选购'))
+            )
+          )
+        )
+      )
+    : null;
+
+  mount(
+    root,
+    h(
+      'div',
+      { className: 'buy-page-shell' },
+      headerSection,
+      h(
+        'div',
+        { className: 'buy-two-col' },
+        galleryFrame,
+        h('div', { className: 'buy-steps-col' }, ...step1Nodes, payModeContainer, step2Node, summaryBox, briefGuideEl)
+      ),
+      relatedSection
+    )
+  );
+}
+
+// ==================== 8. 启动入口 ====================
+function init() {
+  updateBagBadge();
+  initSelectionPill();
+  syncFromHash();
+  updateScrollProgress();
+  window.addEventListener('hashchange', syncFromHash);
+  window.addEventListener('scroll', onWindowScroll, { passive: true });
+  window.addEventListener('resize', syncNavIndicator, { passive: true });
+  document.fonts?.ready?.then(syncNavIndicator);
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      closeAllFlyouts();
+      closeSupportModal();
+      closeAlipayModal();
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+window.StoreApp = {
+  onLogoClick,
+  scheduleNavFlyout,
+  openNavFlyout,
+  onHeaderMouseEnter,
+  onHeaderMouseLeave,
+  toggleSearchFlyout,
+  onGlobalSearchInput,
+  submitGlobalSearch,
+  toggleBagFlyout,
+  closeAllFlyouts,
+  openSupportModal,
+  closeSupportModal,
+  openAlipayModal,
+  closeAlipayModal,
+  openPartnerModal,
+  navigateHome,
+  navigateCategory,
+  navigateProduct,
+  navigateShop,
+  navigateBuy,
+  copyText
+};

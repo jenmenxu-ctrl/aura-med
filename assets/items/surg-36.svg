@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
+  <defs>
+    <linearGradient id="porc36" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f2f2f7"/>
+      <stop offset="100%" stop-color="#dfe1e8"/>
+    </linearGradient>
+    <linearGradient id="porcDark36" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eceef2"/>
+      <stop offset="100%" stop-color="#cfd3dc"/>
+    </linearGradient>
+    <radialGradient id="zoneGlow36" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassVial36" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#f5f5f7"/>
+      <stop offset="76%" stop-color="#e5e7ed"/>
+      <stop offset="100%" stop-color="#d2d2d7"/>
+    </linearGradient>
+    <marker id="arr36" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
+    </marker>
+    <marker id="arrInk36" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
+    </marker>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif">
+  
+    <g>
+      <path d="M 240 82 L 320 96 L 338 175 L 320 198 L 336 226 L 312 246 L 322 296 Q 318 334 268 336 L 205 336 L 205 82 Z" fill="url(#porc36)" stroke="#1d1d1f" stroke-width="1.8"/>
+      <!-- Pre-op receding/dashed chin -->
+      <path d="M 316 276 Q 312 316 286 326" stroke="#515154" stroke-width="1.8" stroke-dasharray="5 4"/>
+      <!-- Post-op projected sculpted chin -->
+      <path d="M 322 268 Q 362 308 334 334 L 274 336" stroke="#0071e3" stroke-width="3.2" fill="url(#zoneGlow36)"/>
+      <!-- Implant cross-section -->
+      <path d="M 316 278 C 338 286, 344 318, 314 328 C 304 316, 306 288, 316 278 Z" fill="#0071e3" fill-opacity="0.32" stroke="#0071e3" stroke-width="2"/>
+      <line x1="316" y1="305" x2="362" y2="305" stroke="#0071e3" stroke-width="2.4" marker-end="url(#arr36)"/>
+      
+    <g>
+      <text x="396" y="286" text-anchor="start" font-size="14" font-weight="600" fill="#0071e3" letter-spacing="0.2">既往假体复位修复</text>
+      <text x="396" y="306" text-anchor="start" font-size="11.5" font-weight="400" fill="#515154">顺延颏颈角 · 拉出精致侧颜下颌</text>
+    </g>
+    </g>
+    <g>
+      <line x1="64" y1="392" x2="576" y2="392" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <circle cx="72" cy="414" r="3.5" fill="#0071e3"/>
+      <text x="86" y="418" font-size="12.5" font-weight="600" fill="#1d1d1f">下颏骨前突出支点</text>
+      <text x="576" y="418" text-anchor="end" font-size="12" fill="#86868b" letter-spacing="0.3">隆颏修复术</text>
+    </g>
+  </g>
+</svg>

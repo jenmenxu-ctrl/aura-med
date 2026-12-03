@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" fill="none">
+  <defs>
+    <linearGradient id="porc58" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f2f2f7"/>
+      <stop offset="100%" stop-color="#dfe1e8"/>
+    </linearGradient>
+    <linearGradient id="porcDark58" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eceef2"/>
+      <stop offset="100%" stop-color="#cfd3dc"/>
+    </linearGradient>
+    <radialGradient id="zoneGlow58" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0071e3" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0071e3" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0071e3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassVial58" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#f5f5f7"/>
+      <stop offset="76%" stop-color="#e5e7ed"/>
+      <stop offset="100%" stop-color="#d2d2d7"/>
+    </linearGradient>
+    <marker id="arr58" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#0071e3"/>
+    </marker>
+    <marker id="arrInk58" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" fill="#515154"/>
+    </marker>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif">
+  
+        <g>
+          <path d="M 290 78 C 344 78, 378 124, 376 186 C 374 246, 336 308, 290 318 C 244 308, 206 246, 204 186 C 202 124, 236 78, 290 78 Z" fill="url(#porc58)" stroke="#1d1d1f" stroke-width="1.8"/>
+          <path d="M 232 162 Q 252 150 272 162" stroke="#1d1d1f" stroke-width="1.6"/>
+          <path d="M 308 162 Q 328 150 348 162" stroke="#1d1d1f" stroke-width="1.6"/>
+          <path d="M 284 218 L 296 218" stroke="#1d1d1f" stroke-width="1.4"/>
+          <path d="M 268 258 Q 290 266 312 258" stroke="#1d1d1f" stroke-width="1.6"/>
+        </g>
+            <path d="M 218 256 Q 290 332 362 256 Q 290 302 218 256 Z" fill="url(#zoneGlow58)" stroke="#0071e3" stroke-width="2.4"/>
+            <line x1="290" y1="322" x2="290" y2="296" stroke="#0071e3" stroke-width="2.4" marker-end="url(#arr58)"/>
+            <line x1="242" y1="298" x2="262" y2="282" stroke="#0071e3" stroke-width="2" marker-end="url(#arr58)"/>
+            <line x1="338" y1="298" x2="318" y2="282" stroke="#0071e3" stroke-width="2" marker-end="url(#arr58)"/>
+    <g>
+      <text x="414" y="178" text-anchor="start" font-size="14" font-weight="600" fill="#0071e3" letter-spacing="0.2">目标部位皮下深浅脂肪层</text>
+      <text x="414" y="198" text-anchor="start" font-size="11.5" font-weight="400" fill="#515154">激光紧肤协同溶脂</text>
+    </g>
+    <g>
+      <line x1="64" y1="392" x2="576" y2="392" stroke="#1d1d1f" stroke-opacity="0.1" stroke-width="1"/>
+      <circle cx="72" cy="414" r="3.5" fill="#0071e3"/>
+      <text x="86" y="418" font-size="12.5" font-weight="600" fill="#1d1d1f">目标部位皮下深浅脂肪层</text>
+      <text x="576" y="418" text-anchor="end" font-size="12" fill="#86868b" letter-spacing="0.3">激光溶脂术（双下巴/下颌缘/后颈部/额头/太阳穴…</text>
+    </g>
+  </g>
+</svg>

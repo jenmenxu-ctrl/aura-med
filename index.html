@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffffff" id="themeColorMeta" />
+  <title>AURA 素白医美</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/brand/icon-1024.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preload" as="image" href="./assets/heroes/hero_surgery.webp" fetchpriority="high" />
+  <link rel="stylesheet" href="./css/apple.css" />
+  <link rel="stylesheet" href="./css/apple-cn.css" />
+  <link rel="stylesheet" href="./css/med-overrides.css" />
+</head>
+<body class="apple-cn-page wabi-theme">
+  <!-- 1. 1:1 Apple.com.cn 44px 等距极简顶栏（微针图标点击即原商店全馆索引，与右侧六大分馆严格等距） -->
+  <header class="globalnav globalnav-light" id="globalnavHeader" onmouseenter="StoreApp.onHeaderMouseEnter()" onmouseleave="StoreApp.onHeaderMouseLeave()">
+    <div class="globalnav-inner apple-cn-nav-inner aura-equidistant-nav">
+      <button type="button" class="nav-eq-item nav-needle-btn" id="appleLogoMenuTrigger" onclick="StoreApp.navigateHome()" onmouseenter="StoreApp.scheduleNavFlyout('ALL')" aria-expanded="false" aria-label="AURA 返回首页" title="返回首页">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g transform="rotate(-45 12 12)">
+            <line x1="2.5" y1="9.5" x2="2.5" y2="14.5"/>
+            <line x1="2.5" y1="12" x2="6" y2="12"/>
+            <line x1="6" y1="8.5" x2="6" y2="15.5"/>
+            <rect x="6" y="9.5" width="9" height="5" rx="1.2"/>
+            <line x1="15" y1="12" x2="21.5" y2="12"/>
+            <circle cx="22.3" cy="12" r="0.8" fill="#0071e3" stroke="none"/>
+          </g>
+        </svg>
+      </button>
+
+      <ul class="globalnav-links apple-cn-nav-links" id="topNavLinks">
+        <li><button type="button" class="nav-eq-item" data-nav="surgery" onmouseenter="StoreApp.scheduleNavFlyout('surgery')" onclick="StoreApp.navigateCategory('surgery')">整形手术</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="dental" onmouseenter="StoreApp.scheduleNavFlyout('dental')" onclick="StoreApp.navigateCategory('dental')">口腔美学</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="visiting" onmouseenter="StoreApp.scheduleNavFlyout('visiting')" onclick="StoreApp.navigateCategory('visiting')">上门医师</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="dermatology" onmouseenter="StoreApp.scheduleNavFlyout('dermatology')" onclick="StoreApp.navigateCategory('dermatology')">皮肤光电</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="bone" onmouseenter="StoreApp.scheduleNavFlyout('bone')" onclick="StoreApp.navigateCategory('bone')">韩国磨骨</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="partners" onmouseenter="StoreApp.scheduleNavFlyout('partners')" onclick="StoreApp.navigateCategory('partners')">全国院所</button></li>
+      </ul>
+
+      <div class="globalnav-actions apple-cn-nav-actions">
+        <button type="button" class="nav-icon-btn" onclick="StoreApp.toggleSearchFlyout()" title="搜索项目或合作医院" aria-label="搜索项目或合作医院">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <button type="button" class="nav-icon-btn" id="navBagBtn" onclick="StoreApp.toggleBagFlyout()" title="组合清单" aria-label="组合清单">
+          <svg width="15" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+          <span class="bag-badge" id="bagCountBadge" data-count="0">0</span>
+        </button>
+        <button type="button" class="nav-icon-btn" id="navSupportBtn" onclick="StoreApp.openSupportModal()" title="顾问微信 xjm666777999" aria-label="联系顾问">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 13v-1a8 8 0 0 1 16 0v1"/>
+            <rect x="2.5" y="13" width="4" height="6" rx="1.8"/>
+            <rect x="17.5" y="13" width="4" height="6" rx="1.8"/>
+            <path d="M19.5 19v.5a2.5 2.5 0 0 1-2.5 2.5h-3.5"/>
+          </svg>
+        </button>
+      </div>
+      <span class="aura-nav-indicator" id="auraNavIndicator" aria-hidden="true"></span>
+    </div>
+    <div class="aura-scroll-progress" id="auraScrollProgress" aria-hidden="true"></div>
+
+    <!-- 动态三栏全宽缓降帷幕 -->
+    <div class="apple-flyout" id="appleNavFlyout" aria-hidden="true">
+      <div class="apple-flyout-clip">
+        <div class="apple-flyout-nav-inner" id="appleNavFlyoutContent"></div>
+      </div>
+    </div>
+
+    <!-- 顶部搜索下拉面板 -->
+    <div class="apple-flyout" id="appleSearchFlyout" aria-hidden="true">
+      <div class="apple-flyout-clip">
+        <div class="apple-search-curtain-inner">
+          <form class="apple-search-bar-row" onsubmit="StoreApp.submitGlobalSearch(event)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="globalSearchInput" placeholder="搜索项目、热玛吉、乔雅登、城市或合作医院…" oninput="StoreApp.onGlobalSearchInput(this.value)" autocomplete="off" />
+            <button type="button" class="nav-icon-btn" onclick="StoreApp.closeAllFlyouts()" aria-label="关闭搜索">✕</button>
+          </form>
+          <div class="apple-search-results" id="globalSearchResults"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 顶部预约清单下拉面板 -->
+    <div class="apple-flyout" id="appleBagFlyout" aria-hidden="true">
+      <div class="apple-flyout-clip">
+        <div class="apple-flyout-bag-inner" id="appleBagFlyoutContent"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-cat-ribbon" aria-label="移动端分馆导航">
+    <button type="button" onclick="StoreApp.navigateCategory('surgery')">整形手术</button>
+    <button type="button" onclick="StoreApp.navigateCategory('dental')">口腔美学</button>
+    <button type="button" onclick="StoreApp.navigateCategory('visiting')">上门医师</button>
+    <button type="button" onclick="StoreApp.navigateCategory('dermatology')">皮肤光电</button>
+    <button type="button" onclick="StoreApp.navigateCategory('bone')">韩国磨骨</button>
+    <button type="button" onclick="StoreApp.navigateCategory('partners')">全国院所</button>
+  </nav>
+  <div class="apple-curtain-backdrop" id="appleCurtainBackdrop" onclick="StoreApp.closeAllFlyouts()"></div>
+
+  <!-- ==================== 2. 五大纯白独立视图 ==================== -->
+  <div id="appleViewRoot">
+    <main class="apple-view active" id="viewHome"></main>
+    <section class="apple-view cat-page" id="viewCategory" aria-label="分馆展示页"></section>
+    <section class="apple-view product-detail-page" id="viewProduct" aria-label="单品深度展示页"></section>
+    <section class="apple-view shop-page" id="viewShop" aria-label="全馆项目索引"></section>
+    <section class="apple-view buy-page" id="viewBuy" aria-label="方案配置预约页"></section>
+  </div>
+
+  <!-- 底部光学焦距导航尺（仅首页显示） -->
+  <aside class="home-focal-dock" id="homeFocalNav" aria-label="六大分馆快速定位"></aside>
+
+  <!-- 3. 苹果极简页脚 -->
+  <footer class="apple-footer apple-cn-footer wabi-footer">
+    <div class="apple-footer-inner">
+      <div class="apple-footer-notes">
+        <p>AURA 素白医美 · 全项明码公开，到院零额外收费 · 上海院区 · 江浙沪上门 · 全国 645 家医院比团购再低 10%+。</p>
+      </div>
+
+      <div class="apple-footer-directory">
+        <div class="apple-footer-col">
+          <h4>服务板块</h4>
+          <ul>
+            <li><button type="button" onclick="StoreApp.navigateCategory('surgery')">全科整形手术（上海 · 131 项）</button></li>
+            <li><button type="button" onclick="StoreApp.navigateCategory('dental')">口腔美学诊疗（上海 · 26 项）</button></li>
+            <li><button type="button" onclick="StoreApp.navigateCategory('visiting')">上门医师私享（江浙沪 · 69 项）</button></li>
+            <li><button type="button" onclick="StoreApp.navigateCategory('dermatology')">皮肤光电与针剂（上海 · 150 项）</button></li>
+            <li><button type="button" onclick="StoreApp.navigateCategory('bone')">韩国院长磨骨（上海 · 5 折）</button></li>
+            <li><button type="button" onclick="StoreApp.navigateCategory('partners')">全国严选院所（645 家）</button></li>
+          </ul>
+        </div>
+        <div class="apple-footer-col">
+          <h4>全馆索引</h4>
+          <ul>
+            <li><button type="button" onclick="StoreApp.navigateShop('ALL')">查看全部 386 项明细</button></li>
+            <li><button type="button" onclick="StoreApp.navigateCategory('visiting')">江浙沪上门预约</button></li>
+            <li><button type="button" onclick="StoreApp.navigateCategory('partners')">全国 645 家院所地址与团购折上折</button></li>
+          </ul>
+        </div>
+        <div class="apple-footer-col">
+          <h4>透明标准</h4>
+          <ul>
+            <li><button type="button" onclick="StoreApp.navigateBuy('bone-7')">韩国院长资历选配</button></li>
+            <li><button type="button" onclick="StoreApp.navigateBuy('derm-132')">热玛吉分项租金说明</button></li>
+            <li><button type="button" onclick="StoreApp.navigateBuy('dent-1')">口腔全含耗材一口价</button></li>
+          </ul>
+        </div>
+        <div class="apple-footer-col">
+          <h4>专属顾问</h4>
+          <ul>
+            <li><button type="button" onclick="StoreApp.navigateHome()">返回首页</button></li>
+            <li><button type="button" onclick="StoreApp.openSupportModal()">微信：xjm666777999</button></li>
+            <li><button type="button" onclick="StoreApp.copyText('xjm666777999', '微信号 xjm666777999 已复制')">复制微信号</button></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="apple-footer-bottom">
+        <span>Copyright © 2026 AURA 素白医美.</span>
+        <span>上海 · 江浙沪 · 全国</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== 顾问微信弹窗 ==================== -->
+  <div class="modal-backdrop" id="supportModalBackdrop" onclick="if(event.target===this)StoreApp.closeSupportModal()">
+    <div class="apple-modal modal-narrow">
+      <button type="button" class="modal-close-btn" onclick="StoreApp.closeSupportModal()" aria-label="关闭">✕</button>
+      <div class="support-modal-body">
+        <div class="support-icon-ring" aria-hidden="true">
+          <img src="./assets/brand/icon.svg" width="32" height="32" alt="" />
+        </div>
+        <h3 class="support-modal-title">AURA 专属顾问</h3>
+        <p class="support-modal-desc">面诊排期、韩国院长档期、江浙沪上门及全国案例申请，添加微信即时对接。</p>
+        <div class="support-wechat-card">
+          <div class="support-wechat-label">微信号</div>
+          <div class="support-wechat-id" id="supportWechatIdText">xjm666777999</div>
+          <button type="button" class="btn-block-blue support-copy-btn" onclick="StoreApp.copyText('xjm666777999', '微信号 xjm666777999 已复制')">复制微信号</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 极简支付宝收款 / 医院实景弹窗 ==================== -->
+  <div class="modal-backdrop" id="alipayModalBackdrop" onclick="if(event.target===this)StoreApp.closeAlipayModal()">
+    <div class="apple-modal alipay-modal">
+      <button type="button" class="modal-close-btn" onclick="StoreApp.closeAlipayModal()" aria-label="关闭">✕</button>
+      <div class="alipay-modal-body" id="alipayModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 文本选区快捷胶囊 -->
+  <div class="apple-selection-pill" id="appleSelectionPill" role="toolbar" aria-label="快捷操作">
+    <button type="button" id="selCopyBtn">复制</button>
+    <span class="apple-selection-pill-sep"></span>
+    <button type="button" id="selConsultBtn">问顾问</button>
+  </div>
+
+  <div class="apple-toast" id="appleToast"></div>
+
+  <script type="module" src="./js/store.js"></script>
+</body>
+</html>
