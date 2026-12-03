@@ -395,6 +395,7 @@ html, body.apple-cn-page {
   flex-direction: column;
   align-items: center;
   gap: 5px;
+  max-width: calc(100vw - 24px);
   padding: 9px 18px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.88);
@@ -416,14 +417,23 @@ html, body.apple-cn-page {
   display: flex;
   align-items: center;
   gap: 14px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
   color: var(--wabi-ink);
 }
+.home-focal-readout::-webkit-scrollbar {
+  display: none;
+}
 .home-focal-readout button {
   background: none;
   border: none;
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--wabi-muted);
   cursor: pointer;
@@ -2801,4 +2811,11 @@ html, body.apple-cn-page {
 
 @media (max-width: 780px) {
   .buy-combo-grid { grid-template-columns: 1fr; }
+}
+
+.ject-cat-group {
+  scroll-margin-top: 84px;
+}
+#viewCategory {
+  padding-bottom: 92px;
 }

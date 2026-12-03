@@ -673,34 +673,92 @@ function attachHeroButtonMagnetism() {
   });
 }
 
+const DOCK_SHORT_LABELS = {
+  surgery: {
+    '自体脂肪': '脂肪',
+    '面部除皱': '除皱',
+    '私密与唇人中': '私密唇',
+    '磨骨取钉': '取钉',
+    '术后塑身配套': '塑身衣'
+  },
+  dental: {
+    '矫正隐形牙套': '隐形牙套'
+  },
+  visiting: {
+    '再生材料与玻尿酸精雕': '玻尿酸',
+    '中胚层水光与肌底修护': '水光修护',
+    '微整抗衰与定制施术': '微整抗衰',
+    '精准轮廓与除皱管理': '轮廓除皱'
+  },
+  dermatology: {
+    '特色项目': '特色',
+    '肌肤养护-仪器': '养护仪器',
+    '抗衰-仪器': '抗衰仪器'
+  },
+  bone: {
+    '轮廓双拼组合': '双拼组合',
+    '轮廓三件套': '三件套'
+  }
+};
+
+const PARTNER_DOCK_REGIONS = [
+  { key: '上海', text: '上海', cities: ['上海'] },
+  { key: '江苏', text: '江浙', cities: ['江苏', '浙江'] },
+  { key: '北京', text: '北京', cities: ['北京', '天津'] },
+  { key: '广州', text: '广深', cities: ['广州', '深圳', '广东其他'] },
+  { key: '成都', text: '成渝', cities: ['成都', '重庆'] },
+  { key: '湖南', text: '华中', cities: ['湖南', '湖北', '河南'] },
+  { key: '安徽', text: '华东', cities: ['安徽', '福建', '山东', '江西'] },
+  { key: '陕西', text: '西北西南', cities: ['陕西', '云南', '贵州', '广西', '海南', '新疆'] },
+  { key: '河北', text: '东北华北', cities: ['河北', '黑龙江', '辽宁', '吉林', '山西'] }
+];
+
 function updateHomeFocalDock() {
   const dock = document.getElementById('homeFocalNav');
   if (!dock) return;
-  const active = state.route.view === 'home';
+  const active = state.route.view === 'home' || state.route.view === 'category';
   dock.classList.toggle('active', active);
   if (!active) return;
 
-  const sections = [...document.querySelectorAll('#viewHome .wabi-chapter')];
-  if (!sections.length) return;
-  const vh = window.innerHeight || 800;
+  const ctx = runtime.focalDock;
   let activeIdx = 0;
-  let bestDist = Infinity;
-  sections.forEach((sec, idx) => {
-    const r = sec.getBoundingClientRect();
-    const d = Math.abs(r.top + r.height * 0.45 - vh * 0.48);
-    if (d < bestDist) {
-      bestDist = d;
-      activeIdx = idx;
-    }
-  });
+  let itemCount = 6;
 
+  if (state.route.view === 'category' && ctx && ctx.mode === 'category' && typeof ctx.resolveActiveIndex === 'function') {
+    activeIdx = ctx.resolveActiveIndex();
+    itemCount = Math.max(1, (ctx.items || []).length);
+  } else {
+    const sections = [...document.querySelectorAll('#viewHome .wabi-chapter')];
+    if (!sections.length) return;
+    itemCount = sections.length;
+    const vh = window.innerHeight || 800;
+    let bestDist = Infinity;
+    sections.forEach((sec, idx) => {
+      const r = sec.getBoundingClientRect();
+      const d = Math.abs(r.top + r.height * 0.45 - vh * 0.48);
+      if (d < bestDist) {
+        bestDist = d;
+        activeIdx = idx;
+      }
+    });
+  }
+
+  const readoutRow = dock.querySelector('.home-focal-readout');
   dock.querySelectorAll('.home-focal-readout button').forEach((btn, i) => {
-    btn.classList.toggle('is-current', i === activeIdx);
+    const isCur = i === activeIdx;
+    btn.classList.toggle('is-current', isCur);
+    if (isCur && readoutRow) {
+      if (activeIdx === 0) readoutRow.scrollLeft = 0;
+      else if (readoutRow.scrollWidth > readoutRow.clientWidth + 4) {
+        const targetLeft = btn.offsetLeft - (readoutRow.clientWidth - btn.offsetWidth) / 2;
+        readoutRow.scrollLeft = Math.max(0, targetLeft);
+      }
+    }
   });
 
   const ticks = [...dock.querySelectorAll('.home-focal-tick')];
   if (!ticks.length) return;
-  const centerIdx = (activeIdx / Math.max(1, sections.length - 1)) * (ticks.length - 1);
+  const centerIdx = itemCount > 1 ? (activeIdx / (itemCount - 1)) * (ticks.length - 1) : (ticks.length - 1) / 2;
   ticks.forEach((tk, idx) => {
     const dist = Math.abs(idx - centerIdx);
     const g = Math.exp(-(dist * dist) / 10);
@@ -712,7 +770,6 @@ function updateHomeFocalDock() {
 
 function updateHomeScrollParallax() {
   if (state.route.view !== 'home') return;
-  updateHomeFocalDock();
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const vh = window.innerHeight || 800;
   document.querySelectorAll('#viewHome .wabi-hero-figure img').forEach((img) => {
@@ -741,6 +798,7 @@ function onWindowScroll() {
   runtime.scrollTicking = true;
   requestAnimationFrame(() => {
     runtime.scrollTicking = false;
+    updateHomeFocalDock();
     updateHomeScrollParallax();
     if (typeof runtime.chromaticMorphUpdater === 'function') runtime.chromaticMorphUpdater();
   });
@@ -1730,20 +1788,66 @@ function syncFromHash() {
       renderHomeView();
       break;
   }
+  window.scrollTo({ top: 0, behavior: 'auto' });
   updateNavbarActiveState();
   updateHomeFocalDock();
-  window.scrollTo({ top: 0, behavior: 'auto' });
   requestAnimationFrame(() => {
     observeReveals(document.getElementById('appleViewRoot'));
     ensureWaveLoop();
+    updateHomeFocalDock();
   });
 }
 
 // ==================== 3. VIEW 1: 日式侘寂极简首页 (#home · 6 大美学核心分馆) ====================
 // 严格从上到下排序：1 整形手术 -> 2 口腔美学 -> 3 上门医师(江浙沪) -> 4 皮肤光电与针剂 -> 5 韩国院长磨骨 -> 6 全国严选院所
-function renderHomeFocalDock() {
+function scrollToDockElement(el) {
+  if (!el) return;
+  const align = () => {
+    const r = el.getBoundingClientRect();
+    if (Math.abs(r.top - 84) > 8) window.scrollBy(0, r.top - 84);
+    updateHomeFocalDock();
+  };
+  el.scrollIntoView({ behavior: 'auto', block: 'start' });
+  requestAnimationFrame(() => {
+    align();
+    setTimeout(align, 80);
+  });
+}
+
+function renderFocalDock(mode, items, onJump, resolveActiveIndex = null) {
   const dock = document.getElementById('homeFocalNav');
-  if (!dock) return;
+  if (!dock || !items || !items.length) return;
+  runtime.focalDock = { mode, items, resolveActiveIndex };
+  const readoutRow = h(
+    'div',
+    { className: 'home-focal-readout' },
+    items.map((item, idx) =>
+      h('button', { type: 'button', className: idx === 0 ? 'is-current' : '', dataset: { dockIdx: String(idx) }, onClick: () => onJump(idx) }, item.text)
+    )
+  );
+  const ticks = [];
+  for (let i = 0; i < 33; i += 1) {
+    ticks.push(h('span', { className: 'home-focal-tick' }));
+  }
+  const ruler = h(
+    'div',
+    {
+      className: 'home-focal-ruler',
+      title: '点击光学刻度快速跳转',
+      onClick: (ev) => {
+        const r = ruler.getBoundingClientRect();
+        const pct = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
+        onJump(Math.round(pct * Math.max(0, items.length - 1)));
+      }
+    },
+    h('div', { className: 'home-focal-ruler-needle' }),
+    h('div', { className: 'home-focal-ticks' }, ticks)
+  );
+  mount(dock, readoutRow, ruler);
+  updateHomeFocalDock();
+}
+
+function renderHomeFocalDock() {
   const labels = [
     { key: 'surgery', text: '整形' },
     { key: 'dental', text: '口腔' },
@@ -1757,33 +1861,7 @@ function renderHomeFocalDock() {
     const target = secs[idx];
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  const readoutRow = h(
-    'div',
-    { className: 'home-focal-readout' },
-    labels.map((item, idx) =>
-      h('button', { type: 'button', className: idx === 0 ? 'is-current' : '', onClick: () => scrollToChapter(idx) }, item.text)
-    )
-  );
-  const ticks = [];
-  for (let i = 0; i < 33; i += 1) {
-    ticks.push(h('span', { className: 'home-focal-tick' }));
-  }
-  const ruler = h(
-    'div',
-    {
-      className: 'home-focal-ruler',
-      title: '点击光学刻度快速跳转分馆',
-      onClick: (ev) => {
-        const r = ruler.getBoundingClientRect();
-        const pct = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
-        scrollToChapter(Math.round(pct * (labels.length - 1)));
-      }
-    },
-    h('div', { className: 'home-focal-ruler-needle' }),
-    h('div', { className: 'home-focal-ticks' }, ticks)
-  );
-  mount(dock, readoutRow, ruler);
-  updateHomeFocalDock();
+  renderFocalDock('home', labels, scrollToChapter);
 }
 
 function renderHomeView() {
@@ -2162,7 +2240,7 @@ function renderPartnersCategoryView(root, meta) {
         shown += hits.length;
         return h(
           'div',
-          { className: 'ject-cat-group' },
+          { className: 'ject-cat-group', dataset: { dockKey: reg.city } },
           h(
             'div',
             { className: 'ject-group-header' },
@@ -2213,6 +2291,38 @@ function renderPartnersCategoryView(root, meta) {
   renderPartnerGroups();
   mount(directoryRoot, filterMount, listMount);
   mount(root, headerWrap, perksSection, directoryRoot);
+
+  renderFocalDock(
+    'category',
+    PARTNER_DOCK_REGIONS,
+    (idx) => {
+      const target = PARTNER_DOCK_REGIONS[idx];
+      if (!target) return;
+      if (state.partnerCity !== 'ALL' || partnerQuery.trim()) {
+        state.partnerCity = 'ALL';
+        partnerQuery = '';
+        searchInput.value = '';
+        renderPartnerFilters();
+        renderPartnerGroups();
+      }
+      const el = [...listMount.querySelectorAll('.ject-cat-group')].find((g) => target.cities.includes(g.dataset.dockKey));
+      scrollToDockElement(el);
+    },
+    () => {
+      if ((window.scrollY || 0) <= 80) return 0;
+      const groups = [...listMount.querySelectorAll('.ject-cat-group')];
+      if (!groups.length) return 0;
+      let curEl = groups[0];
+      for (const g of groups) {
+        const r = g.getBoundingClientRect();
+        if (r.height === 0 && r.top === 0) continue;
+        if (r.top <= 160) curEl = g;
+      }
+      const city = curEl.dataset.dockKey || '';
+      const found = PARTNER_DOCK_REGIONS.findIndex((r) => r.cities.includes(city));
+      return found >= 0 ? found : 0;
+    }
+  );
 }
 
 // ==================== 4. VIEW 2: 分馆全量画廊大展页 (#category/<key>) ====================
@@ -2319,7 +2429,7 @@ function renderCategoryView(catKey) {
 
         return h(
           'div',
-          { className: 'ject-cat-group' },
+          { className: 'ject-cat-group', dataset: { dockKey: sub } },
           h(
             'div',
             { className: 'ject-group-header' },
@@ -2419,6 +2529,39 @@ function renderCategoryView(catKey) {
   );
 
   mount(root, headerWrap, directoryRoot, cleanBottomSteps);
+
+  const labelMap = DOCK_SHORT_LABELS[meta.key] || {};
+  const catDockItems = subcats.map((sub) => ({ key: sub, text: labelMap[sub] || sub }));
+  renderFocalDock(
+    'category',
+    catDockItems,
+    (idx) => {
+      const target = catDockItems[idx];
+      if (!target) return;
+      if (activeSubFilter !== 'ALL' || catSearchQuery.trim()) {
+        activeSubFilter = 'ALL';
+        catSearchQuery = '';
+        searchInput.value = '';
+        renderCatDirectory();
+      }
+      const el = [...groupsMount.querySelectorAll('.ject-cat-group')].find((g) => g.dataset.dockKey === target.key);
+      scrollToDockElement(el);
+    },
+    () => {
+      if ((window.scrollY || 0) <= 80) return 0;
+      const groups = [...groupsMount.querySelectorAll('.ject-cat-group')];
+      if (!groups.length) return 0;
+      let curEl = groups[0];
+      for (const g of groups) {
+        const r = g.getBoundingClientRect();
+        if (r.height === 0 && r.top === 0) continue;
+        if (r.top <= 160) curEl = g;
+      }
+      const key = curEl.dataset.dockKey || '';
+      const found = catDockItems.findIndex((d) => d.key === key);
+      return found >= 0 ? found : 0;
+    }
+  );
 }
 
 // ==================== 5. VIEW 3: 单品深研页 (#product/<id>) ====================
