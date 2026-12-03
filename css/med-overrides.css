@@ -2123,7 +2123,7 @@ body.menu-scroll-lock {
 
 /* 支付宝官方收款弹窗 + 合作院所档案弹窗共用纯白容器 */
 .alipay-modal {
-  max-width: 480px !important;
+  max-width: 430px !important;
   width: calc(100% - 28px);
   max-height: 92vh;
   overflow-y: auto;
@@ -2146,58 +2146,129 @@ body.menu-scroll-lock {
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 .alipay-modal-body {
-  padding: 30px 26px 26px;
+  padding: 26px 22px 22px;
   text-align: center;
 }
+.alipay-head {
+  text-align: left;
+  padding-right: 34px;
+  margin-bottom: 14px;
+}
 .alipay-title {
-  font-size: 21px;
-  font-weight: 600;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: #1d1d1f;
-  margin: 0 0 6px;
+  margin: 0 0 4px;
 }
 .alipay-subtitle {
   font-size: 13px;
+  line-height: 1.45;
   color: #6e6e73;
-  margin: 0 0 14px;
+  margin: 0;
 }
-.alipay-amount-box {
+.alipay-pay-card {
   background: #f5f5f7;
-  border-radius: 14px;
-  padding: 14px 16px;
-  margin-bottom: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 18px;
+  padding: 16px 16px 14px;
+  text-align: center;
+}
+.alipay-pay-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0071e3;
+  margin-bottom: 2px;
 }
 .alipay-amount-main {
   font-size: 32px;
   font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: #1d1d1f;
 }
 .alipay-amount-meta {
-  font-size: 12.5px;
+  font-size: 12px;
   color: #6e6e73;
   font-weight: 500;
   margin-top: 4px;
+  line-height: 1.4;
 }
-.alipay-qr-stage {
+.alipay-official-poster {
+  width: min(268px, 100%);
+  margin: 14px auto 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 119, 255, 0.18);
+  box-shadow: 0 10px 26px rgba(22, 119, 255, 0.14);
   background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 18px;
-  padding: 14px;
-  width: min(260px, 76vw);
-  margin: 0 auto 18px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
 }
-.alipay-qr-stage img {
+.alipay-poster-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  background: #ffffff;
+}
+.alipay-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.alipay-brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1d1d1f;
+  letter-spacing: 0.02em;
+}
+.alipay-poster-body {
+  background: #1677ff;
+  padding: 14px 16px 12px;
+  color: #ffffff;
+}
+.alipay-poster-slogan {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-bottom: 11px;
+  color: #ffffff;
+}
+.alipay-poster-qr-box {
+  background: #ffffff;
+  border-radius: 11px;
+  padding: 8px 8px 5px;
+}
+.alipay-poster-qr-box img {
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 8px;
+  border-radius: 6px;
+}
+.alipay-poster-foot {
+  margin-top: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.94);
+  letter-spacing: 0.02em;
+}
+.alipay-scan-tip {
+  margin-top: 11px;
+  font-size: 12.5px;
+  color: #6e6e73;
+  font-weight: 500;
 }
 .alipay-actions {
+  margin-top: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+@media (max-width: 600px) {
+  .alipay-modal-body {
+    padding: 22px 18px 20px;
+  }
 }
 
 

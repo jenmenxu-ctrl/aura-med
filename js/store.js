@@ -1828,7 +1828,7 @@ function openAlipayModal(payload) {
 
   const plan = computePaymentPlan(payload.total, payload.categories || [], payload.payMode || 'deposit');
   const summaryNoteLines = [
-    `【AURA 素白医美 · 支付宝预约凭证】`,
+    '【AURA 素白医美 · 支付宝预约凭证】',
     `预约项目：${payload.title}`,
     payload.spec ? `选定规格：${payload.spec}` : null,
     `实付金额：${formatPrice(plan.payNow)}${plan.mode === 'deposit' ? `（总价 ${formatPrice(plan.total)}，尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}）` : ''}`,
@@ -1836,29 +1836,71 @@ function openAlipayModal(payload) {
     `顾问微信：${WECHAT_ID}`
   ].filter(Boolean);
 
+  const alipayLogoSvg = h(
+    'span',
+    { className: 'alipay-brand-badge', 'aria-hidden': 'true' },
+    svgEl(
+      'svg',
+      { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none' },
+      [
+        svgEl('rect', { x: 1, y: 1, width: 22, height: 22, rx: 5.5, fill: '#1677ff' }),
+        svgEl('path', {
+          d: 'M7 7.5h10M12 5.2v2.3M8.2 10.6h7.6M15.4 10.6c-.9 3.1-3.1 5.4-6.4 6.6M8.5 12.2c2.1 1.7 5.2 3.3 8.8 4.4',
+          stroke: '#ffffff',
+          'stroke-width': 1.7,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round'
+        })
+      ]
+    )
+  );
+
   mount(
     body,
-    h('h3', { className: 'alipay-title' }, payload.title),
-    payload.spec ? h('div', { className: 'alipay-spec-summary' }, `已选配置：${payload.spec}`) : null,
     h(
       'div',
-      { className: 'alipay-amount-box' },
+      { className: 'alipay-head' },
+      h('h3', { className: 'alipay-title' }, '支付宝扫码付款'),
+      h(
+        'p',
+        { className: 'alipay-subtitle' },
+        plan.mode === 'deposit' ? '定金全额抵扣总额，未施术 24 小时原路退。' : '付款完成后点击确认，立即对接顾问排期。'
+      )
+    ),
+    h(
+      'div',
+      { className: 'alipay-pay-card' },
+      h('div', { className: 'alipay-pay-label' }, plan.mode === 'deposit' ? '应付定金' : '应付金额'),
       h('div', { className: 'alipay-amount-main' }, formatPrice(plan.payNow)),
-      plan.mode === 'deposit'
-        ? h('div', { className: 'alipay-amount-meta' }, `定金 ¥2,000（100% 抵扣总额）· 尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}`)
-        : null
-    ),
-    h(
-      'div',
-      { className: 'alipay-qr-stage' },
-      h('img', { src: './assets/brand/alipay-qr.png', alt: '支付宝收款二维码（株豪明企）' })
-    ),
-    h(
-      'div',
-      { className: 'aura-trust-triad' },
-      h('div', { className: 'aura-trust-cell' }, h('strong', null, '100% 抵扣'), h('span', null, '定金全额冲抵总额')),
-      h('div', { className: 'aura-trust-cell' }, h('strong', null, '24h 原路退'), h('span', null, '面诊未施术随时退')),
-      h('div', { className: 'aura-trust-cell' }, h('strong', null, '5 分钟对接'), h('span', null, '扫码发截图即排期'))
+      h(
+        'div',
+        { className: 'alipay-amount-meta' },
+        plan.mode === 'deposit'
+          ? `${payload.title} · 尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}`
+          : payload.title
+      ),
+      h(
+        'div',
+        { className: 'alipay-official-poster' },
+        h(
+          'div',
+          { className: 'alipay-poster-brand' },
+          alipayLogoSvg,
+          h('span', { className: 'alipay-brand-name' }, '支付宝')
+        ),
+        h(
+          'div',
+          { className: 'alipay-poster-body' },
+          h('div', { className: 'alipay-poster-slogan' }, '推荐使用支付宝'),
+          h(
+            'div',
+            { className: 'alipay-poster-qr-box' },
+            h('img', { src: './assets/brand/alipay-qr.png', alt: '支付宝收款二维码（株豪明企）' })
+          ),
+          h('div', { className: 'alipay-poster-foot' }, '打开支付宝[扫一扫]')
+        )
+      ),
+      h('div', { className: 'alipay-scan-tip' }, `打开支付宝扫一扫支付 ${formatPrice(plan.payNow)}`)
     ),
     h(
       'div',
@@ -1868,9 +1910,9 @@ function openAlipayModal(payload) {
         {
           type: 'button',
           className: 'buy-btn-primary',
-          onClick: () => copyText(summaryNoteLines.join('\n'), `已复制预约凭证与微信 ${WECHAT_ID}`)
+          onClick: () => copyText(summaryNoteLines.join('\n'), `已复制付款凭证与顾问微信 ${WECHAT_ID}`)
         },
-        `付款后联系微信 ${WECHAT_ID}`
+        `我已付款，复制凭证并联系微信`
       ),
       h(
         'button',
@@ -1879,7 +1921,7 @@ function openAlipayModal(payload) {
           className: 'buy-btn-secondary',
           onClick: closeAlipayModal
         },
-        '返回'
+        '取消'
       )
     )
   );
