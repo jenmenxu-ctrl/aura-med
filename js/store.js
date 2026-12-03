@@ -2,6 +2,8 @@ import { CATALOG } from '../data/catalog.js';
 
 const WECHAT_ID = CATALOG.brand.wechat || 'xjm666777999';
 const BAG_STORAGE_KEY = 'epure_med_bag_v1';
+const SHOP_BATCH_SIZE = 24;
+const EMPTY_IMG_SRC = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/%3E';
 
 // ==================== 极简支付宝付款规则引擎 ====================
 function computePaymentPlan(totalAmount, categories = [], preferredMode = 'deposit') {
@@ -195,6 +197,13 @@ const runtime = {
   flyoutCloseTimer: 0,
   activeNavMenuKey: '',
   revealObserver: null,
+  homeChapterObserver: null,
+  imgRecycleObserver: null,
+  shopMoreObserver: null,
+  focalDock: null,
+  focalScrubbing: false,
+  lastHapticAt: 0,
+  hapticLabelEl: null,
   scrollTicking: false,
   chromaticMorphUpdater: null,
   waveFrameId: 0,
@@ -204,6 +213,92 @@ const runtime = {
   selectionTimer: 0,
   lastTouchAt: 0
 };
+
+function ensureHapticSwitch() {
+  if (runtime.hapticLabelEl && runtime.hapticLabelEl.isConnected) return runtime.hapticLabelEl;
+  let inp = document.getElementById('auraHapticSwitch');
+  let lbl = document.getElementById('auraHapticLabel');
+  if (!inp || !lbl) {
+    inp = document.createElement('input');
+    inp.type = 'checkbox';
+    inp.setAttribute('switch', '');
+    inp.id = 'auraHapticSwitch';
+    inp.tabIndex = -1;
+    inp.setAttribute('aria-hidden', 'true');
+    lbl = document.createElement('label');
+    lbl.htmlFor = 'auraHapticSwitch';
+    lbl.id = 'auraHapticLabel';
+    lbl.setAttribute('aria-hidden', 'true');
+    Object.assign(inp.style, {
+      position: 'fixed', bottom: '0', left: '0', width: '1px', height: '1px',
+      opacity: '0.001', pointerEvents: 'none', margin: '0', zIndex: '-1'
+    });
+    Object.assign(lbl.style, {
+      position: 'fixed', bottom: '0', left: '0', width: '1px', height: '1px',
+      opacity: '0.001', pointerEvents: 'none', margin: '0', zIndex: '-1'
+    });
+    document.body.appendChild(inp);
+    document.body.appendChild(lbl);
+  }
+  runtime.hapticLabelEl = lbl;
+  return lbl;
+}
+
+function triggerGearHaptic(kind = 'tick') {
+  const now = performance.now();
+  const minGap = kind === 'detent' ? 14 : 22;
+  if (now - runtime.lastHapticAt < minGap) return;
+  runtime.lastHapticAt = now;
+  window.__auraHapticCount = (window.__auraHapticCount || 0) + 1;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(kind === 'detent' ? 12 : 6);
+    } else {
+      ensureHapticSwitch().click();
+    }
+  } catch (_) {}
+}
+
+function createManagedImg(src, alt, eager = false) {
+  return h('img', {
+    src: eager ? src : EMPTY_IMG_SRC,
+    dataset: { managedSrc: src },
+    alt: alt || '',
+    loading: eager ? 'eager' : 'lazy',
+    decoding: 'async'
+  });
+}
+
+function observeManagedImages(scopeEl) {
+  if (runtime.imgRecycleObserver) {
+    runtime.imgRecycleObserver.disconnect();
+    runtime.imgRecycleObserver = null;
+  }
+  const root = scopeEl || document.getElementById('appleViewRoot');
+  if (!root) return;
+  const imgs = [...root.querySelectorAll('img[data-managed-src]')];
+  if (!imgs.length) return;
+  if (!('IntersectionObserver' in window)) {
+    imgs.forEach((img) => { img.src = img.dataset.managedSrc; });
+    return;
+  }
+  runtime.imgRecycleObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const img = entry.target;
+        const realSrc = img.dataset.managedSrc;
+        if (!realSrc) continue;
+        if (entry.isIntersecting) {
+          if (img.getAttribute('src') !== realSrc) img.src = realSrc;
+        } else if (img.getAttribute('src') !== EMPTY_IMG_SRC) {
+          img.src = EMPTY_IMG_SRC;
+        }
+      }
+    },
+    { rootMargin: '900px 0px 900px 0px' }
+  );
+  imgs.forEach((img) => runtime.imgRecycleObserver.observe(img));
+}
 
 function loadBag() {
   try {
@@ -726,36 +821,7 @@ const PARTNER_DOCK_REGIONS = [
   { key: '河北', text: '东北华北', cities: ['河北', '黑龙江', '辽宁', '吉林', '山西'] }
 ];
 
-function updateHomeFocalDock() {
-  const dock = document.getElementById('homeFocalNav');
-  if (!dock) return;
-  const active = state.route.view === 'home' || state.route.view === 'category';
-  dock.classList.toggle('active', active);
-  if (!active) return;
-
-  const ctx = runtime.focalDock;
-  let activeIdx = 0;
-  let itemCount = 6;
-
-  if (state.route.view === 'category' && ctx && ctx.mode === 'category' && typeof ctx.resolveActiveIndex === 'function') {
-    activeIdx = ctx.resolveActiveIndex();
-    itemCount = Math.max(1, (ctx.items || []).length);
-  } else {
-    const sections = [...document.querySelectorAll('#viewHome .wabi-chapter')];
-    if (!sections.length) return;
-    itemCount = sections.length;
-    const vh = window.innerHeight || 800;
-    let bestDist = Infinity;
-    sections.forEach((sec, idx) => {
-      const r = sec.getBoundingClientRect();
-      const d = Math.abs(r.top + r.height * 0.45 - vh * 0.48);
-      if (d < bestDist) {
-        bestDist = d;
-        activeIdx = idx;
-      }
-    });
-  }
-
+function updateFocalWaveVisual(dock, activeIdx, itemCount, explicitPct = null, isScrubbing = false) {
   const readoutRow = dock.querySelector('.home-focal-readout');
   dock.querySelectorAll('.home-focal-readout button').forEach((btn, i) => {
     const isCur = i === activeIdx;
@@ -769,16 +835,63 @@ function updateHomeFocalDock() {
     }
   });
 
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const autoPct = maxScroll > 40
+    ? Math.max(0, Math.min(1, (window.scrollY || 0) / maxScroll))
+    : (itemCount > 1 ? activeIdx / (itemCount - 1) : 0.5);
+  const ratio = explicitPct === null ? autoPct : Math.max(0, Math.min(1, explicitPct));
+
+  const needle = dock.querySelector('.home-focal-ruler-needle');
+  if (needle) needle.style.left = `${(ratio * 100).toFixed(2)}%`;
+
   const ticks = [...dock.querySelectorAll('.home-focal-tick')];
   if (!ticks.length) return;
-  const centerIdx = itemCount > 1 ? (activeIdx / (itemCount - 1)) * (ticks.length - 1) : (ticks.length - 1) / 2;
+  const centerIdx = ratio * (ticks.length - 1);
   ticks.forEach((tk, idx) => {
     const dist = Math.abs(idx - centerIdx);
     const g = Math.exp(-(dist * dist) / 10);
-    tk.style.height = `${Math.round(5 + g * 13)}px`;
-    tk.style.backgroundColor = dist < 2.4 ? '#1c1c1a' : 'rgba(28, 28, 26, 0.34)';
+    tk.style.height = `${Math.round(5 + g * 14)}px`;
+    tk.style.backgroundColor = dist < 2.2 ? (isScrubbing ? '#0071e3' : '#1c1c1a') : 'rgba(28, 28, 26, 0.34)';
     tk.style.opacity = (0.35 + g * 0.65).toFixed(2);
   });
+}
+
+function resolveCurrentDockIndex() {
+  const ctx = runtime.focalDock;
+  let activeIdx = 0;
+  let itemCount = 6;
+
+  if (state.route.view === 'category' && ctx && ctx.mode === 'category' && typeof ctx.resolveActiveIndex === 'function') {
+    activeIdx = ctx.resolveActiveIndex();
+    itemCount = Math.max(1, (ctx.items || []).length);
+  } else {
+    const sections = [...document.querySelectorAll('#viewHome .wabi-chapter')];
+    if (!sections.length) return { activeIdx: 0, itemCount: 6 };
+    itemCount = sections.length;
+    const vh = window.innerHeight || 800;
+    let bestDist = Infinity;
+    sections.forEach((sec, idx) => {
+      const r = sec.getBoundingClientRect();
+      const d = Math.abs(r.top + r.height * 0.45 - vh * 0.48);
+      if (d < bestDist) {
+        bestDist = d;
+        activeIdx = idx;
+      }
+    });
+  }
+  return { activeIdx, itemCount };
+}
+
+function updateHomeFocalDock() {
+  if (runtime.focalScrubbing) return;
+  const dock = document.getElementById('homeFocalNav');
+  if (!dock) return;
+  const active = state.route.view === 'home' || state.route.view === 'category';
+  dock.classList.toggle('active', active);
+  if (!active) return;
+
+  const { activeIdx, itemCount } = resolveCurrentDockIndex();
+  updateFocalWaveVisual(dock, activeIdx, itemCount, null, false);
 }
 
 function updateHomeScrollParallax() {
@@ -1761,21 +1874,43 @@ function updateNavbarActiveState() {
   requestAnimationFrame(syncNavIndicator);
 }
 
+function cleanupBeforeViewSwitch(targetDomId) {
+  if (runtime.homeChapterObserver) {
+    runtime.homeChapterObserver.disconnect();
+    runtime.homeChapterObserver = null;
+  }
+  if (runtime.revealObserver) {
+    runtime.revealObserver.disconnect();
+    runtime.revealObserver = null;
+  }
+  if (runtime.shopMoreObserver) {
+    runtime.shopMoreObserver.disconnect();
+    runtime.shopMoreObserver = null;
+  }
+  if (runtime.imgRecycleObserver) {
+    runtime.imgRecycleObserver.disconnect();
+    runtime.imgRecycleObserver = null;
+  }
+  if (runtime.waveFrameId) {
+    cancelAnimationFrame(runtime.waveFrameId);
+    runtime.waveFrameId = 0;
+  }
+  runtime.waveElements = [];
+  runtime.focalScrubbing = false;
+
+  document.querySelectorAll('.apple-view').forEach((el) => {
+    const active = el.id === targetDomId;
+    el.classList.toggle('active', active);
+    if (!active && el.childElementCount > 0) {
+      el.textContent = '';
+    }
+  });
+}
+
 function switchActiveView(viewId) {
   const map = { home: 'viewHome', category: 'viewCategory', product: 'viewProduct', shop: 'viewShop', buy: 'viewBuy' };
   const targetDomId = map[viewId] || 'viewHome';
-  const applySwitch = () => {
-    document.querySelectorAll('.apple-view').forEach((el) => el.classList.toggle('active', el.id === targetDomId));
-  };
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const currentlyActive = document.querySelector('.apple-view.active');
-  if (!reduced && currentlyActive && currentlyActive.id !== targetDomId && typeof document.startViewTransition === 'function') {
-    try {
-      document.startViewTransition(applySwitch);
-      return;
-    } catch (_) {}
-  }
-  applySwitch();
+  cleanupBeforeViewSwitch(targetDomId);
 }
 
 function setHashRoute(hash) {
@@ -1884,6 +2019,7 @@ function syncFromHash() {
   updateHomeFocalDock();
   requestAnimationFrame(() => {
     observeReveals(document.getElementById('appleViewRoot'));
+    observeManagedImages(document.getElementById('appleViewRoot'));
     ensureWaveLoop();
     updateHomeFocalDock();
   });
@@ -1909,32 +2045,124 @@ function renderFocalDock(mode, items, onJump, resolveActiveIndex = null) {
   const dock = document.getElementById('homeFocalNav');
   if (!dock || !items || !items.length) return;
   runtime.focalDock = { mode, items, resolveActiveIndex };
+  runtime.focalScrubbing = false;
+  dock.classList.remove('is-scrubbing');
+
+  const hud = h('div', { className: 'home-focal-hud', 'aria-live': 'off' });
   const readoutRow = h(
     'div',
     { className: 'home-focal-readout' },
     items.map((item, idx) =>
-      h('button', { type: 'button', className: idx === 0 ? 'is-current' : '', dataset: { dockIdx: String(idx) }, onClick: () => onJump(idx) }, item.text)
+      h('button', {
+        type: 'button',
+        className: idx === 0 ? 'is-current' : '',
+        dataset: { dockIdx: String(idx) },
+        onClick: () => {
+          triggerGearHaptic('detent');
+          onJump(idx);
+        }
+      }, item.text)
     )
   );
   const ticks = [];
   for (let i = 0; i < 33; i += 1) {
     ticks.push(h('span', { className: 'home-focal-tick' }));
   }
+
+  let scrub = null;
+  const getPctFromX = (clientX) => {
+    const r = ruler.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+  };
+
+  const applyScrubStep = (clientX) => {
+    if (!scrub) return;
+    const pct = getPctFromX(clientX);
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    if (maxScroll > 0) {
+      window.scrollTo({ top: Math.round(pct * maxScroll), behavior: 'auto' });
+    }
+    const { activeIdx, itemCount } = resolveCurrentDockIndex();
+    const tickIdx = Math.round(pct * (ticks.length - 1));
+    if (activeIdx !== scrub.lastDetent) {
+      scrub.lastDetent = activeIdx;
+      scrub.lastTick = tickIdx;
+      triggerGearHaptic('detent');
+    } else if (tickIdx !== scrub.lastTick) {
+      scrub.lastTick = tickIdx;
+      triggerGearHaptic('tick');
+    }
+    const labelTxt = items[activeIdx]?.text || items[Math.round(pct * (items.length - 1))]?.text || '';
+    hud.textContent = `${labelTxt} · ${Math.round(pct * 100)}%`;
+    updateFocalWaveVisual(dock, activeIdx, itemCount, pct, true);
+  };
+
+  const endScrub = (ev) => {
+    if (!scrub || (ev.pointerId != null && scrub.pointerId != null && ev.pointerId !== scrub.pointerId)) return;
+    const wasTap = !scrub.moved;
+    const endX = typeof ev.clientX === 'number' ? ev.clientX : scrub.lastX;
+    scrub = null;
+    runtime.focalScrubbing = false;
+    dock.classList.remove('is-scrubbing');
+    ruler.classList.remove('is-scrubbing');
+    try {
+      if (ev.pointerId != null && ruler.hasPointerCapture?.(ev.pointerId)) {
+        ruler.releasePointerCapture(ev.pointerId);
+      }
+    } catch (_) {}
+    if (wasTap) {
+      const pct = getPctFromX(endX);
+      triggerGearHaptic('detent');
+      onJump(Math.round(pct * Math.max(0, items.length - 1)));
+    } else {
+      updateHomeFocalDock();
+    }
+  };
+
   const ruler = h(
     'div',
     {
       className: 'home-focal-ruler',
-      title: '点击光学刻度快速跳转',
-      onClick: (ev) => {
-        const r = ruler.getBoundingClientRect();
-        const pct = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
-        onJump(Math.round(pct * Math.max(0, items.length - 1)));
-      }
+      title: '左右拖动拨轮滚动页面，轻点快速定位',
+      onPointerdown: (ev) => {
+        if (ev.button != null && ev.button !== 0) return;
+        ev.preventDefault();
+        try { ruler.setPointerCapture?.(ev.pointerId); } catch (_) {}
+        const initPct = getPctFromX(ev.clientX);
+        const { activeIdx } = resolveCurrentDockIndex();
+        scrub = {
+          pointerId: ev.pointerId,
+          startX: ev.clientX,
+          lastX: ev.clientX,
+          moved: false,
+          lastTick: Math.round(initPct * (ticks.length - 1)),
+          lastDetent: activeIdx
+        };
+        runtime.focalScrubbing = true;
+        dock.classList.add('is-scrubbing');
+        ruler.classList.add('is-scrubbing');
+        hud.textContent = `${items[activeIdx]?.text || ''} · ${Math.round(initPct * 100)}%`;
+        triggerGearHaptic('tick');
+      },
+      onPointermove: (ev) => {
+        if (!scrub || (ev.pointerId != null && scrub.pointerId != null && ev.pointerId !== scrub.pointerId)) return;
+        scrub.lastX = ev.clientX;
+        if (!scrub.moved && Math.abs(ev.clientX - scrub.startX) >= 4) {
+          scrub.moved = true;
+        }
+        if (scrub.moved) {
+          ev.preventDefault();
+          applyScrubStep(ev.clientX);
+        }
+      },
+      onPointerup: endScrub,
+      onPointercancel: endScrub
     },
     h('div', { className: 'home-focal-ruler-needle' }),
     h('div', { className: 'home-focal-ticks' }, ticks)
   );
-  mount(dock, readoutRow, ruler);
+
+  mount(dock, hud, readoutRow, ruler);
   updateHomeFocalDock();
 }
 
@@ -2915,14 +3143,14 @@ function renderCategoryView(catKey) {
           h(
             'div',
             { className: 'ject-gallery-grid' },
-            subItems.map((it) =>
+            subItems.map((it, cardIdx) =>
               h(
                 'article',
                 { className: 'ject-proc-card', onClick: () => navigateBuy(it.id) },
                 h(
                   'div',
                   { className: 'ject-proc-visual' },
-                  h('img', { src: it.imageUrl, alt: it.name, loading: 'lazy', decoding: 'async' })
+                  createManagedImg(it.imageUrl, it.name, cardIdx < 6)
                 ),
                 h(
                   'div',
@@ -3784,17 +4012,116 @@ function renderShopView() {
     );
   }
 
+  const shopSection = h('section', { className: 'shop-all-section' }, gridContainer);
+  const moreWrap = h('div', { className: 'shop-load-more-wrap' });
+  shopSection.appendChild(moreWrap);
+
+  function buildShopCard(item, idx) {
+    const cm = getCategoryMeta(item.category);
+    return h(
+      'article',
+      { className: 'apple-shop-card', onClick: () => navigateBuy(item.id) },
+      h(
+        'div',
+        { className: 'shop-card-top' },
+        h('span', { className: 'shop-card-eyebrow' }, item.category === 'bone' ? '限时 5 折专享' : item.subcat),
+        h('span', { className: 'shop-card-brand' }, cm.shortLabel)
+      ),
+      h('h3', { className: 'shop-card-title' }, item.name),
+      item.tagline ? h('p', { className: 'shop-card-char' }, item.tagline) : null,
+      h(
+        'div',
+        { className: 'shop-card-photo' },
+        createManagedImg(item.imageUrl, item.name, idx < 6),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'shelf-explore-pill',
+            onClick: (ev) => {
+              ev.stopPropagation();
+              navigateProduct(item.id);
+            }
+          },
+          '深入探索'
+        )
+      ),
+      h('div', { className: 'shop-card-specs-line' }, `${item.unit}${item.priceNote ? ` · ${item.priceNote}` : ''}`),
+      h(
+        'div',
+        { className: 'shop-card-footer' },
+        h(
+          'div',
+          null,
+          h('span', { className: 'shop-card-price-main' }, formatItemBadgePrice(item)),
+          item.category === 'bone' && item.origPrice ? h('span', { className: 'shop-card-price-retail' }, formatPrice(item.origPrice)) : null
+        ),
+        h('button', { type: 'button', className: 'apple-pill-solid sm' }, item.category === 'bone' ? '选院长' : '选购')
+      )
+    );
+  }
+
+  let shopFilteredList = [];
+  let shopRenderedCount = 0;
+
+  function updateLoadMoreControls() {
+    if (runtime.shopMoreObserver) {
+      runtime.shopMoreObserver.disconnect();
+      runtime.shopMoreObserver = null;
+    }
+    const remaining = shopFilteredList.length - shopRenderedCount;
+    countLabel.textContent = `已加载 ${shopRenderedCount} / ${shopFilteredList.length} 项（全馆共 ${CATALOG.items.length} 项）`;
+    if (remaining <= 0) {
+      mount(moreWrap);
+      return;
+    }
+    const nextBatch = Math.min(SHOP_BATCH_SIZE, remaining);
+    const loadBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'shop-load-more-btn',
+        onClick: appendNextBatch
+      },
+      `继续加载下 ${nextBatch} 项（剩余 ${remaining} 项）`
+    );
+    mount(moreWrap, loadBtn);
+    if ('IntersectionObserver' in window) {
+      runtime.shopMoreObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) appendNextBatch();
+        },
+        { rootMargin: '450px 0px' }
+      );
+      runtime.shopMoreObserver.observe(moreWrap);
+    }
+  }
+
+  function appendNextBatch() {
+    if (shopRenderedCount >= shopFilteredList.length) return;
+    const nextSlice = shopFilteredList.slice(shopRenderedCount, shopRenderedCount + SHOP_BATCH_SIZE);
+    const frag = document.createDocumentFragment();
+    nextSlice.forEach((item, offset) => {
+      frag.appendChild(buildShopCard(item, shopRenderedCount + offset));
+    });
+    gridContainer.appendChild(frag);
+    shopRenderedCount += nextSlice.length;
+    updateLoadMoreControls();
+    observeManagedImages(document.getElementById('appleViewRoot'));
+  }
+
   function renderGridItems() {
     const q = (state.shopSearch || '').trim().toLowerCase();
-    const filtered = baseItems.filter((it) => {
+    shopFilteredList = baseItems.filter((it) => {
       if (state.shopSubcat !== 'ALL' && it.subcat !== state.shopSubcat) return false;
       if (q && !matchesQueryWithSynonyms(`${it.name} ${it.subcat} ${it.brandCn} ${it.tagline} ${it.zone || ''}`, q)) return false;
       return true;
     });
+    shopRenderedCount = 0;
 
-    countLabel.textContent = `当前显示 ${filtered.length} / ${baseItems.length} 项（全馆共 ${CATALOG.items.length} 项）`;
-
-    if (!filtered.length) {
+    if (!shopFilteredList.length) {
+      countLabel.textContent = `当前显示 0 / ${baseItems.length} 项（全馆共 ${CATALOG.items.length} 项）`;
+      mount(moreWrap);
       mount(
         gridContainer,
         h(
@@ -3806,53 +4133,11 @@ function renderShopView() {
       return;
     }
 
-    mount(
-      gridContainer,
-      filtered.map((item) => {
-        const cm = getCategoryMeta(item.category);
-        return h(
-          'article',
-          { className: 'apple-shop-card', onClick: () => navigateBuy(item.id) },
-          h(
-            'div',
-            { className: 'shop-card-top' },
-            h('span', { className: 'shop-card-eyebrow' }, item.category === 'bone' ? '限时 5 折专享' : item.subcat),
-            h('span', { className: 'shop-card-brand' }, cm.shortLabel)
-          ),
-          h('h3', { className: 'shop-card-title' }, item.name),
-          item.tagline ? h('p', { className: 'shop-card-char' }, item.tagline) : null,
-          h(
-            'div',
-            { className: 'shop-card-photo' },
-            h('img', { src: item.imageUrl, alt: item.name, loading: 'lazy', decoding: 'async' }),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'shelf-explore-pill',
-                onClick: (ev) => {
-                  ev.stopPropagation();
-                  navigateProduct(item.id);
-                }
-              },
-              '深入探索'
-            )
-          ),
-          h('div', { className: 'shop-card-specs-line' }, `${item.unit}${item.priceNote ? ` · ${item.priceNote}` : ''}`),
-          h(
-            'div',
-            { className: 'shop-card-footer' },
-            h(
-              'div',
-              null,
-              h('span', { className: 'shop-card-price-main' }, formatItemBadgePrice(item)),
-              item.category === 'bone' && item.origPrice ? h('span', { className: 'shop-card-price-retail' }, formatPrice(item.origPrice)) : null
-            ),
-            h('button', { type: 'button', className: 'apple-pill-solid sm' }, item.category === 'bone' ? '选院长' : '选购')
-          )
-        );
-      })
-    );
+    const firstSlice = shopFilteredList.slice(0, SHOP_BATCH_SIZE);
+    shopRenderedCount = firstSlice.length;
+    mount(gridContainer, firstSlice.map((item, idx) => buildShopCard(item, idx)));
+    updateLoadMoreControls();
+    observeManagedImages(document.getElementById('appleViewRoot'));
   }
 
   renderSubcatPills();
@@ -3878,7 +4163,7 @@ function renderShopView() {
     )
   );
 
-  mount(root, heroBanner, shelfSection, filterControls, h('section', { className: 'shop-all-section' }, gridContainer));
+  mount(root, heroBanner, shelfSection, filterControls, shopSection);
 }
 
 // ==================== 7. VIEW 5: 双栏粘性配置购买页 (#buy/<id>) ====================
@@ -4815,6 +5100,7 @@ function renderBuyView(itemId) {
 
 // ==================== 8. 启动入口 ====================
 function init() {
+  ensureHapticSwitch();
   updateBagBadge();
   initSelectionPill();
   syncFromHash();
