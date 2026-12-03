@@ -47,12 +47,18 @@
           <svg width="15" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
           <span class="bag-badge" id="bagCountBadge" data-count="0">0</span>
         </button>
-        <button type="button" class="nav-icon-btn" id="navSupportBtn" onclick="StoreApp.openSupportModal()" title="顾问微信 xjm666777999" aria-label="联系顾问">
+        <button type="button" class="nav-icon-btn nav-support-desktop-btn" id="navSupportBtn" onclick="StoreApp.openSupportModal()" title="顾问微信 xjm666777999" aria-label="联系顾问">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 13v-1a8 8 0 0 1 16 0v1"/>
             <rect x="2.5" y="13" width="4" height="6" rx="1.8"/>
             <rect x="17.5" y="13" width="4" height="6" rx="1.8"/>
             <path d="M19.5 19v.5a2.5 2.5 0 0 1-2.5 2.5h-3.5"/>
+          </svg>
+        </button>
+        <button type="button" class="nav-icon-btn nav-menu-toggle-btn" id="navMenuToggleBtn" onclick="StoreApp.toggleMobileMenu()" aria-expanded="false" aria-label="打开导航菜单" title="菜单">
+          <svg class="apple-menu-svg" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line class="menu-bar top" x1="2.5" y1="6" x2="15.5" y2="6"/>
+            <line class="menu-bar bottom" x1="2.5" y1="12" x2="15.5" y2="12"/>
           </svg>
         </button>
       </div>
@@ -86,6 +92,11 @@
       <div class="apple-flyout-clip">
         <div class="apple-flyout-bag-inner" id="appleBagFlyoutContent"></div>
       </div>
+    </div>
+
+    <!-- Apple.com.cn 移动端/微信两级全屏抽屉菜单 -->
+    <div class="apple-mobile-menu" id="appleMobileMenu" aria-hidden="true">
+      <div class="apple-mobile-menu-inner" id="appleMobileMenuContent"></div>
     </div>
   </header>
 
