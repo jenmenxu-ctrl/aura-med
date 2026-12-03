@@ -520,7 +520,8 @@ html, body.apple-cn-page {
   pointer-events: none;
   transition: opacity 0.16s ease, transform 0.18s var(--spring-snappy);
 }
-.home-focal-dock.is-scrubbing .home-focal-hud {
+.home-focal-dock.is-scrubbing .home-focal-hud,
+.home-focal-dock.is-hinting .home-focal-hud {
   opacity: 1;
   transform: translate3d(-50%, 0, 0) scale(1);
 }
@@ -3514,4 +3515,160 @@ html, body.apple-cn-page {
 }
 .shop-load-more-btn:active {
   transform: scale(0.97);
+}
+
+/* ==================== 14. 全站高定画廊细节 · 安心三连条 · 首页信赖指标 · 移动端面板滚动 ==================== */
+.apple-flyout-bag-inner,
+.apple-search-curtain-inner {
+  max-height: calc(100dvh - 54px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 600px) {
+  .apple-flyout-bag-inner,
+  .apple-search-curtain-inner {
+    padding: 20px 16px 28px !important;
+  }
+  .flyout-bag-row {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+}
+
+.ject-proc-visual,
+.shop-card-photo {
+  background: #f8f9fb !important;
+  border: 1px solid rgba(0, 0, 0, 0.045);
+  border-radius: 14px;
+}
+
+.aura-trust-triad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.aura-trust-cell {
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 11px;
+  padding: 9px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+.aura-trust-cell strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.aura-trust-cell span {
+  font-size: 11px;
+  color: #6e6e73;
+  line-height: 1.35;
+}
+
+.buy-hospital-link-bar {
+  margin-top: 10px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1d1d1f;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+.buy-hospital-link-bar:hover {
+  background: #ffffff;
+  border-color: rgba(0, 113, 227, 0.45);
+}
+.buy-hospital-link-cta {
+  flex: 0 0 auto;
+  color: #0071e3;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.buy-bone-dual-hosp {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.buy-bone-dual-hosp strong {
+  display: block;
+  font-size: 13px;
+  color: #1d1d1f;
+  margin-bottom: 3px;
+}
+.buy-bone-dual-hosp p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #515154;
+}
+@media (max-width: 560px) {
+  .buy-bone-dual-hosp {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.aura-brand-metrics {
+  width: 100%;
+  max-width: 980px;
+  margin: 12px auto 28px;
+  padding: 24px 20px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  background: #ffffff;
+}
+.aura-metric-cell {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.aura-metric-num {
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: #1d1d1f;
+  line-height: 1.1;
+}
+.aura-metric-num span {
+  font-size: 13px;
+  font-weight: 500;
+  color: #0071e3;
+  margin-left: 2px;
+}
+.aura-metric-lbl {
+  font-size: 12px;
+  color: #6e6e73;
+}
+@media (max-width: 640px) {
+  .aura-brand-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+    padding: 20px 16px;
+  }
 }

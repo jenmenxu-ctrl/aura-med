@@ -204,6 +204,7 @@ const runtime = {
   focalScrubbing: false,
   lastHapticAt: 0,
   hapticLabelEl: null,
+  dialHintTimer: 0,
   scrollTicking: false,
   chromaticMorphUpdater: null,
   waveFrameId: 0,
@@ -1089,7 +1090,7 @@ function openNavFlyout(menuKey, isSwitching = false) {
         'ul',
         { className: 'flyout-primary-sublinks' },
         staggerLi(7, h('button', { type: 'button', onClick: navigateHome }, '返回官网首页')),
-        staggerLi(8, h('button', { type: 'button', onClick: openSupportModal }, `联系上海顾问：${WECHAT_ID}`))
+        staggerLi(8, h('button', { type: 'button', onClick: openSupportModal }, `联系专属顾问：${WECHAT_ID}`))
       )
     );
 
@@ -1205,8 +1206,8 @@ function openNavFlyout(menuKey, isSwitching = false) {
         'ul',
         { className: 'flyout-secondary-list' },
         staggerLi(3, h('button', { type: 'button', onClick: () => navigateCategory(menuKey) }, `查看${meta.shortLabel}全量报价`)),
-        staggerLi(4, h('button', { type: 'button', onClick: () => navigateProduct(topSix[0].id) }, '3D 精密仪器与恢复曲线')),
-        staggerLi(5, h('button', { type: 'button', onClick: openSupportModal }, `上海顾问微信：${WECHAT_ID}`)),
+        staggerLi(4, h('button', { type: 'button', onClick: () => navigateCategory(menuKey) }, `了解 ${meta.shortLabel} 合作院区与资质`)),
+        staggerLi(5, h('button', { type: 'button', onClick: openSupportModal }, `专属顾问微信：${WECHAT_ID}`)),
         staggerLi(6, h('button', { type: 'button', onClick: () => navigateShop('ALL') }, `全馆 ${CATALOG.items.length} 项索引`))
       )
     );
@@ -1537,12 +1538,12 @@ function getHydratedBag() {
 function copyBagSchedule() {
   const { list, bagEyeSaved, mergedAnesLabel, mergedAnesFee, savedAnesFee, total } = getHydratedBag();
   if (!list.length) {
-    showToast('组合清单为空');
+    showToast('面诊方案单为空');
     return;
   }
   const plan = computePaymentPlan(total, list.map((r) => r.item.category), 'deposit');
   const lines = [
-    '【AURA 素白医美 · 组合清单】',
+    '【AURA 素白医美 · 我的面诊方案单】',
     '全项明码公开，到院零额外收费',
     ...list.map((row, idx) => {
       const cat = getCategoryMeta(row.item.category);
@@ -1551,11 +1552,11 @@ function copyBagSchedule() {
     }),
     bagEyeSaved > 0 ? `眼部多选组合立减：-${formatPrice(bagEyeSaved)}` : null,
     mergedAnesFee > 0 ? `${mergedAnesLabel}：${formatPrice(mergedAnesFee)}${savedAnesFee > 0 ? `（合并已省 ${formatPrice(savedAnesFee)}）` : ''}` : null,
-    `组合实付总计：${formatPrice(total)}`,
-    plan.mode === 'deposit' ? `可选定金：${formatPrice(plan.payNow)}（尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}）` : null,
+    `方案实付总计：${formatPrice(total)}`,
+    plan.mode === 'deposit' ? `本次可选定金：${formatPrice(plan.payNow)}（100% 抵扣总额，尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}）` : null,
     `专属顾问微信：${WECHAT_ID}`
   ].filter(Boolean);
-  copyText(lines.join('\n'), `已复制组合清单与顾问微信 ${WECHAT_ID}`);
+  copyText(lines.join('\n'), `已复制面诊方案单与顾问微信 ${WECHAT_ID}`);
 }
 
 function prepareBackdropModal(isWide = false) {
@@ -1609,7 +1610,7 @@ function openAlipayModal(payload) {
       { className: 'alipay-amount-box' },
       h('div', { className: 'alipay-amount-main' }, formatPrice(plan.payNow)),
       plan.mode === 'deposit'
-        ? h('div', { className: 'alipay-amount-meta' }, `定金 ¥2,000 · 尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}`)
+        ? h('div', { className: 'alipay-amount-meta' }, `定金 ¥2,000（100% 抵扣总额）· 尾款 ${formatPrice(plan.balance)} ${plan.tailWhere}`)
         : null
     ),
     h(
@@ -1617,7 +1618,13 @@ function openAlipayModal(payload) {
       { className: 'alipay-qr-stage' },
       h('img', { src: './assets/brand/alipay-qr.png', alt: '支付宝收款二维码（株豪明企）' })
     ),
-    h('div', { className: 'alipay-trust-note' }, '未施术随时全额退 · 付款后联系微信 xjm666777999 排期'),
+    h(
+      'div',
+      { className: 'aura-trust-triad' },
+      h('div', { className: 'aura-trust-cell' }, h('strong', null, '100% 抵扣'), h('span', null, '定金全额冲抵总额')),
+      h('div', { className: 'aura-trust-cell' }, h('strong', null, '24h 原路退'), h('span', null, '面诊未施术随时退')),
+      h('div', { className: 'aura-trust-cell' }, h('strong', null, '5 分钟对接'), h('span', null, '扫码发截图即排期'))
+    ),
     h(
       'div',
       { className: 'alipay-actions' },
@@ -1626,7 +1633,7 @@ function openAlipayModal(payload) {
         {
           type: 'button',
           className: 'buy-btn-primary',
-          onClick: () => copyText(summaryNoteLines.join('\n'), `已复制订单凭证与微信 ${WECHAT_ID}`)
+          onClick: () => copyText(summaryNoteLines.join('\n'), `已复制预约凭证与微信 ${WECHAT_ID}`)
         },
         `付款后联系微信 ${WECHAT_ID}`
       ),
@@ -1656,7 +1663,7 @@ function renderBagFlyoutContent() {
     ? h(
         'div',
         null,
-        h('div', { className: 'flyout-bag-headline' }, '你的组合清单是空的。'),
+        h('div', { className: 'flyout-bag-headline' }, '你的面诊方案单还是空的。'),
         h(
           'div',
           { className: 'flyout-bag-sub' },
@@ -1672,7 +1679,7 @@ function renderBagFlyoutContent() {
           h(
             'div',
             null,
-            h('div', { className: 'flyout-bag-headline', style: { marginBottom: '2px' } }, `组合清单 · 总额 ${formatPrice(total)}`),
+            h('div', { className: 'flyout-bag-headline', style: { marginBottom: '2px' } }, `我的面诊方案单 · 总额 ${formatPrice(total)}`),
             total > 2000
               ? h('div', { style: { fontSize: '12px', color: '#6e6e73' } }, `支持先付定金 ¥2,000（尾款 ${formatPrice(depositPlan.balance)} ${depositPlan.tailWhere}）或直接付全款`)
               : null
@@ -1733,7 +1740,7 @@ function renderBagFlyoutContent() {
                     '付款'
                   )
                 : null,
-            h('button', { type: 'button', className: 'apple-pill-outline sm', onClick: copyBagSchedule }, '复制清单')
+            h('button', { type: 'button', className: 'apple-pill-outline sm', onClick: copyBagSchedule }, '复制方案汇总单')
           )
         ),
         h(
@@ -1894,6 +1901,10 @@ function cleanupBeforeViewSwitch(targetDomId) {
   if (runtime.waveFrameId) {
     cancelAnimationFrame(runtime.waveFrameId);
     runtime.waveFrameId = 0;
+  }
+  if (runtime.dialHintTimer) {
+    clearTimeout(runtime.dialHintTimer);
+    runtime.dialHintTimer = 0;
   }
   runtime.waveElements = [];
   runtime.focalScrubbing = false;
@@ -2127,6 +2138,12 @@ function renderFocalDock(mode, items, onJump, resolveActiveIndex = null) {
       onPointerdown: (ev) => {
         if (ev.button != null && ev.button !== 0) return;
         ev.preventDefault();
+        if (runtime.dialHintTimer) {
+          clearTimeout(runtime.dialHintTimer);
+          runtime.dialHintTimer = 0;
+        }
+        dock.classList.remove('is-hinting');
+        try { sessionStorage.setItem('aura_dial_hint_seen', '1'); } catch (_) {}
         try { ruler.setPointerCapture?.(ev.pointerId); } catch (_) {}
         const initPct = getPctFromX(ev.clientX);
         const { activeIdx } = resolveCurrentDockIndex();
@@ -2164,6 +2181,21 @@ function renderFocalDock(mode, items, onJump, resolveActiveIndex = null) {
 
   mount(dock, hud, readoutRow, ruler);
   updateHomeFocalDock();
+
+  try {
+    if (!sessionStorage.getItem('aura_dial_hint_seen')) {
+      sessionStorage.setItem('aura_dial_hint_seen', '1');
+      if (runtime.dialHintTimer) clearTimeout(runtime.dialHintTimer);
+      runtime.dialHintTimer = setTimeout(() => {
+        if (!dock.isConnected || runtime.focalScrubbing) return;
+        hud.textContent = '左右滑动波形可快速浏览';
+        dock.classList.add('is-hinting');
+        runtime.dialHintTimer = setTimeout(() => {
+          dock.classList.remove('is-hinting');
+        }, 2600);
+      }, 1500);
+    }
+  } catch (_) {}
 }
 
 function renderHomeFocalDock() {
@@ -2211,7 +2243,7 @@ function renderHomeView() {
     h(
       'button',
       { type: 'button', className: 'aura-city-chip', onClick: () => navigateCategory('visiting') },
-      '我在江浙沪 · 看执业医师上门'
+      '我在全国主要城市 · 看执业医师上门'
     ),
     h(
       'button',
@@ -2285,7 +2317,25 @@ function renderHomeView() {
     );
   });
 
-  mount(root, cityStrip, h('div', { className: 'wabi-home-stack' }, chapters));
+  const brandMetrics = h(
+    'section',
+    { className: 'aura-brand-metrics', 'aria-label': '平台服务保障指标' },
+    [
+      { val: `${CATALOG.items.length}`, unit: '项', label: '全系明码直约项目' },
+      { val: '16', unit: '家', label: '沪上直约认证院区' },
+      { val: '645', unit: '家', label: '全国 28 省市合作院所' },
+      { val: '0', unit: '元', label: '到院额外隐形加价' }
+    ].map((m) =>
+      h(
+        'div',
+        { className: 'aura-metric-cell' },
+        h('div', { className: 'aura-metric-num' }, m.val, h('span', null, m.unit)),
+        h('div', { className: 'aura-metric-lbl' }, m.label)
+      )
+    )
+  );
+
+  mount(root, cityStrip, h('div', { className: 'wabi-home-stack' }, chapters, brandMetrics));
   renderHomeFocalDock();
 
   if (runtime.homeChapterObserver) runtime.homeChapterObserver.disconnect();
@@ -3893,7 +3943,7 @@ function renderShopView() {
             {
               type: 'button',
               className: `shop-cat-link ${activeCat === c.key ? 'active' : ''}`,
-              onClick: () => navigateShop(c.key)
+              onClick: () => (c.key === 'partners' ? navigateCategory('partners') : navigateShop(c.key))
             },
             `${c.shortLabel} (${c.count})`
           )
@@ -3920,7 +3970,7 @@ function renderShopView() {
     h(
       'div',
       { className: 'shop-shelf-header' },
-      h('h2', { className: 'shop-shelf-heading' }, catMeta ? `${catMeta.shortLabel}热选推荐` : '五大分馆旗舰热选', h('span', null, ' 点击即可深入探索或直接配置'))
+      h('h2', { className: 'shop-shelf-heading' }, catMeta ? `${catMeta.shortLabel}热选推荐` : '六大分馆旗舰热选', h('span', null, ' 点击即可直接配置方案'))
     ),
     h(
       'div',
@@ -3936,19 +3986,7 @@ function renderShopView() {
           h(
             'div',
             { className: 'shelf-card-photo' },
-            h('img', { src: item.imageUrl, alt: item.name, loading: 'lazy', decoding: 'async' }),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'shelf-explore-pill',
-                onClick: (ev) => {
-                  ev.stopPropagation();
-                  navigateProduct(item.id);
-                }
-              },
-              '深入探索'
-            )
+            h('img', { src: item.imageUrl, alt: item.name, loading: 'lazy', decoding: 'async' })
           ),
           h(
             'div',
@@ -4032,19 +4070,7 @@ function renderShopView() {
       h(
         'div',
         { className: 'shop-card-photo' },
-        createManagedImg(item.imageUrl, item.name, idx < 6),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'shelf-explore-pill',
-            onClick: (ev) => {
-              ev.stopPropagation();
-              navigateProduct(item.id);
-            }
-          },
-          '深入探索'
-        )
+        createManagedImg(item.imageUrl, item.name, idx < 6)
       ),
       h('div', { className: 'shop-card-specs-line' }, `${item.unit}${item.priceNote ? ` · ${item.priceNote}` : ''}`),
       h(
@@ -4195,6 +4221,17 @@ function renderBuyView(itemId) {
     h('div', { className: 'buy-triad-cell' }, h('span', { className: 'buy-triad-lbl' }, '参考周期'), h('strong', { className: 'buy-triad-val' }, item.recovery || '面诊评估后定案'))
   );
 
+  const hospitalLinkBar = h(
+    'button',
+    {
+      type: 'button',
+      className: 'buy-hospital-link-bar',
+      onClick: () => (item.category === 'visiting' ? openVisitingDoctorsModal() : openCategoryHospitalsModal(item.category))
+    },
+    h('span', null, item.category === 'visiting' ? '查看全国合作上门医师履历与覆盖城市' : `查看支持「${meta.shortLabel}」的合作院区与专家名单`),
+    h('span', { className: 'buy-hospital-link-cta' }, '点击查看 ›')
+  );
+
   const galleryFrame = h(
     'div',
     { className: 'buy-gallery-sticky' },
@@ -4248,7 +4285,8 @@ function renderBuyView(itemId) {
         h('button', { type: 'button', className: `buy-gallery-dot ${cfg.slideIndex === 1 ? 'active' : ''}`, onClick: () => { cfg.slideIndex = 1; renderBuyView(item.id); } })
       )
     ),
-    clinicalMetrics
+    clinicalMetrics,
+    hospitalLinkBar
   );
 
   // 鼠标 3D 微倾斜画框交互
@@ -4535,11 +4573,24 @@ function renderBuyView(itemId) {
       })
     );
 
+    const meilifangNote = h(
+      'div',
+      { className: 'buy-bone-dual-hosp' },
+      h(
+        'div',
+        null,
+        h('strong', null, '同步支持：上海美立方四级颌面医院'),
+        h('p', null, '除以上首尔丽格 5 位韩国院长外，同系列项目亦可预约上海美立方（黄敬夏院长、刘双立院长及备案韩方专家）。')
+      ),
+      h('button', { type: 'button', className: 'partner-copy-addr', onClick: () => openCategoryHospitalsModal('bone') }, '查看双院详情 ›')
+    );
+
     renderDirectorBioCard(director);
     step1Nodes.push(
       h('h2', { className: 'buy-step-heading' }, '1. 选择韩国主刀院长 ', h('span', null, '全系磨骨限时 5 折')),
       dirStack,
-      bioContainer
+      bioContainer,
+      meilifangNote
     );
   } else {
     const gsd = parseGsdTier(item);
@@ -5007,7 +5058,7 @@ function renderBuyView(itemId) {
       void bagBtn.offsetWidth;
       bagBtn.classList.add('is-pulsing');
     }
-    showToast(`已将「${item.name}」加入组合清单`);
+    showToast(`已将「${item.name}」加入我的面诊方案单`);
     toggleBagFlyout();
   }
 
@@ -5041,10 +5092,10 @@ function renderBuyView(itemId) {
     h(
       'div',
       { className: 'buy-btn-row' },
-      h('button', { type: 'button', className: 'buy-btn-secondary', onClick: addCurrentToBag }, '加入组合清单'),
+      h('button', { type: 'button', className: 'buy-btn-secondary', onClick: addCurrentToBag }, '加入方案单'),
       alipayActionBtn
     ),
-    h('div', { className: 'buy-trust-whisper' }, '未施术随时全额退 · 到院零额外收费')
+    h('div', { className: 'buy-trust-whisper' }, '定金 100% 抵扣 · 面诊未施术 24h 内原路全退 · 扫码后 5 分钟内排期')
   );
 
   const headerSection = h(
