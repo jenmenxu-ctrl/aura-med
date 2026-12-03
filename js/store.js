@@ -201,7 +201,8 @@ const runtime = {
   waveElements: [],
   cardStackTimer: 0,
   toastTimer: 0,
-  selectionTimer: 0
+  selectionTimer: 0,
+  lastTouchAt: 0
 };
 
 function loadBag() {
@@ -828,10 +829,24 @@ function clearFlyoutTimers() {
   }
 }
 
+function isTapPreviewMode() {
+  const coarse = window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  return window.innerWidth <= 833 || coarse || Date.now() - runtime.lastTouchAt < 900;
+}
+
+function syncFlyoutTriggerHighlight(menuKey) {
+  const needle = document.getElementById('appleLogoMenuTrigger');
+  needle?.classList.toggle('flyout-active', menuKey === 'ALL');
+  document.querySelectorAll('#topNavLinks button').forEach((btn) => {
+    btn.classList.toggle('flyout-active', Boolean(menuKey && btn.dataset.nav === menuKey));
+  });
+}
+
 function closeAllFlyouts() {
   clearFlyoutTimers();
   state.activeFlyout = null;
   runtime.activeNavMenuKey = '';
+  syncFlyoutTriggerHighlight('');
   const header = document.getElementById('globalnavHeader');
   header?.classList.remove('curtain-open', 'search-open', 'bag-open');
   ['appleNavFlyout', 'appleSearchFlyout', 'appleBagFlyout'].forEach((id) => {
@@ -851,6 +866,7 @@ function onHeaderMouseEnter() {
 }
 
 function onHeaderMouseLeave() {
+  if (isTapPreviewMode()) return;
   if (runtime.flyoutOpenTimer) {
     clearTimeout(runtime.flyoutOpenTimer);
     runtime.flyoutOpenTimer = 0;
@@ -864,6 +880,7 @@ function onHeaderMouseLeave() {
 }
 
 function scheduleNavFlyout(menuKey) {
+  if (isTapPreviewMode()) return;
   if (runtime.flyoutCloseTimer) {
     clearTimeout(runtime.flyoutCloseTimer);
     runtime.flyoutCloseTimer = 0;
@@ -889,6 +906,30 @@ function onLogoClick() {
   else openNavFlyout('ALL', false);
 }
 
+function onNavItemClick(menuKey) {
+  if (isTapPreviewMode()) {
+    const alreadySame = state.activeFlyout === 'nav' && runtime.activeNavMenuKey === menuKey;
+    if (!alreadySame) {
+      openNavFlyout(menuKey, state.activeFlyout === 'nav');
+      return;
+    }
+    closeAllFlyouts();
+    if (menuKey === 'ALL') {
+      if (state.route.view !== 'home') navigateHome();
+      else navigateShop('ALL');
+    } else {
+      navigateCategory(menuKey);
+    }
+    return;
+  }
+  if (menuKey === 'ALL') {
+    onLogoClick();
+    return;
+  }
+  closeAllFlyouts();
+  navigateCategory(menuKey);
+}
+
 function staggerLi(idx, child) {
   return h('li', { className: 'flyout-stagger', style: { '--fi': String(idx) } }, child);
 }
@@ -912,6 +953,7 @@ function openNavFlyout(menuKey, isSwitching = false) {
   document.getElementById('appleCurtainBackdrop')?.classList.add('open');
   document.getElementById('appleLogoMenuTrigger')?.setAttribute('aria-expanded', 'true');
   state.activeFlyout = 'nav';
+  syncFlyoutTriggerHighlight(menuKey);
 
   let col1;
   let col2;
@@ -960,7 +1002,7 @@ function openNavFlyout(menuKey, isSwitching = false) {
         { className: 'flyout-secondary-list' },
         staggerLi(4, h('button', { type: 'button', onClick: () => navigateBuy('bone-7') }, '磨骨 5 折 · 院长内联选配')),
         staggerLi(5, h('button', { type: 'button', onClick: () => navigateBuy('derm-106') }, '小气泡清洁 · ¥0 礼遇体验')),
-        staggerLi(6, h('button', { type: 'button', onClick: () => navigateBuy('derm-132') }, '热玛吉分项 · ¥660 + 租金')),
+        staggerLi(6, h('button', { type: 'button', onClick: () => navigateBuy('derm-132') }, '热玛吉 · 明码直约')),
         staggerLi(7, h('button', { type: 'button', onClick: () => navigateCategory('partners') }, '全国 28 省市直连院所'))
       )
     );
@@ -1083,16 +1125,27 @@ function openNavFlyout(menuKey, isSwitching = false) {
     );
   }
 
+  const navTargetLabel = menuKey === 'ALL'
+    ? (state.route.view !== 'home' ? '针头（返回首页）' : '全馆 392 项索引')
+    : getCategoryMeta(menuKey).shortLabel;
+  const mobileHintBar = h(
+    'div',
+    { className: 'flyout-mobile-bar' },
+    h('span', { className: 'flyout-mobile-tip' }, `再点一次顶部「${navTargetLabel}」直接进入，或选择下方入口`),
+    h('button', { type: 'button', className: 'flyout-mobile-close', onClick: closeAllFlyouts, 'aria-label': '收起菜单' }, '收起 ✕')
+  );
+
+  content.scrollTop = 0;
   if (alreadyOpen && isSwitching) {
     flyout.classList.add('flyout-switching');
-    mount(content, col1, col2, col3);
+    mount(content, mobileHintBar, col1, col2, col3);
     void flyout.offsetWidth;
     requestAnimationFrame(() => {
       flyout.classList.remove('flyout-switching');
     });
   } else {
     flyout.classList.remove('flyout-switching');
-    mount(content, col1, col2, col3);
+    mount(content, mobileHintBar, col1, col2, col3);
     void flyout.offsetWidth;
     flyout.classList.add('open');
     flyout.setAttribute('aria-hidden', 'false');
@@ -1666,7 +1719,7 @@ function syncNavIndicator() {
   const indicator = document.getElementById('auraNavIndicator');
   const container = document.querySelector('.aura-equidistant-nav');
   if (!indicator || !container) return;
-  if (window.innerWidth <= 833) {
+  if (window.innerWidth <= 600) {
     indicator.style.opacity = '0';
     return;
   }
@@ -4769,6 +4822,7 @@ function init() {
   window.addEventListener('hashchange', syncFromHash);
   window.addEventListener('scroll', onWindowScroll, { passive: true });
   window.addEventListener('resize', syncNavIndicator, { passive: true });
+  window.addEventListener('touchstart', () => { runtime.lastTouchAt = Date.now(); }, { passive: true });
   document.fonts?.ready?.then(syncNavIndicator);
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
@@ -4783,6 +4837,7 @@ document.addEventListener('DOMContentLoaded', init);
 
 window.StoreApp = {
   onLogoClick,
+  onNavItemClick,
   scheduleNavFlyout,
   openNavFlyout,
   onHeaderMouseEnter,

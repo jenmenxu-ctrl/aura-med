@@ -19,6 +19,12 @@ html, body.apple-cn-page {
   color: #1d1d1f;
   overflow-x: clip;
   max-width: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+.globalnav button {
+  touch-action: manipulation;
 }
 
 /* 顶部毛玻璃导航：100% 对齐苹果官网纯白磨砂玻璃与等距间距 */
@@ -34,6 +40,43 @@ html, body.apple-cn-page {
 .wabi-theme .globalnav.globalnav-light.bag-open,
 .wabi-theme .apple-flyout {
   background: #ffffff;
+}
+.wabi-theme .apple-flyout {
+  top: 100%;
+}
+.flyout-mobile-bar {
+  display: none;
+}
+@media (max-width: 833px), (hover: none) {
+  .flyout-mobile-bar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #f5f5f7;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+  }
+}
+.flyout-mobile-tip {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #1d1d1f;
+  font-weight: 500;
+}
+.flyout-mobile-close {
+  flex: 0 0 auto;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #ffffff;
+  color: #1d1d1f;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
 }
 .aura-equidistant-nav {
   position: relative;
@@ -102,11 +145,16 @@ html, body.apple-cn-page {
   transition: color 0.16s ease, transform 0.12s ease;
 }
 .nav-eq-item:hover,
-.nav-eq-item.active {
+.nav-eq-item.active,
+.nav-eq-item.flyout-active {
   color: #000000;
 }
-.nav-eq-item.active {
+.nav-eq-item.active,
+.nav-eq-item.flyout-active {
   font-weight: 600;
+}
+.nav-eq-item.flyout-active {
+  color: #0071e3 !important;
 }
 .nav-needle-btn {
   padding: 6px;
@@ -114,46 +162,80 @@ html, body.apple-cn-page {
 .aura-equidistant-nav .apple-cn-nav-actions {
   display: contents !important;
 }
+/* 所有宽度统一单行 44px 顶栏：针头 + 6 大分馆 + 右侧功能永远在同一行 */
 @media (max-width: 833px) {
+  .wabi-theme .globalnav.globalnav-light {
+    height: 44px;
+  }
   .aura-equidistant-nav {
-    padding: 0 16px !important;
+    height: 44px;
+    padding: 0 max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)) !important;
   }
   .aura-equidistant-nav .apple-cn-nav-links {
-    display: none !important;
+    display: contents !important;
+  }
+  .aura-equidistant-nav .apple-cn-nav-links button {
+    font-size: 11.5px;
+    padding: 6px 2px;
   }
   .aura-equidistant-nav .apple-cn-nav-actions {
-    display: flex !important;
-    align-items: center;
+    display: contents !important;
+  }
+  .wabi-theme .apple-flyout-nav-inner {
+    grid-template-columns: 1fr;
     gap: 18px;
+    padding: 16px 18px 28px;
+    max-height: calc(100dvh - 56px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
-
-/* 移动端快捷导航栏 */
-.mobile-cat-ribbon {
-  display: none;
-}
-@media (max-width: 833px) {
-  .mobile-cat-ribbon {
-    display: flex;
+@media (max-width: 600px) {
+  .aura-nav-indicator { display: none; }
+  .aura-equidistant-nav {
+    padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)) !important;
+    gap: 6px !important;
+    justify-content: flex-start !important;
+  }
+  .nav-needle-btn {
+    flex: 0 0 auto;
+    padding: 6px 4px;
+  }
+  .aura-equidistant-nav .apple-cn-nav-links {
+    display: flex !important;
+    flex: 1 1 auto;
+    min-width: 0;
     align-items: center;
-    gap: 16px;
-    padding: 9px 16px;
-    background: rgba(255, 255, 255, 0.94);
-    border-bottom: 1px solid var(--wabi-hairline);
+    gap: 11px;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    padding-right: 12px;
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
   }
-  .mobile-cat-ribbon::-webkit-scrollbar { display: none; }
-  .mobile-cat-ribbon button {
-    background: none;
-    border: none;
+  .aura-equidistant-nav .apple-cn-nav-links::-webkit-scrollbar { display: none; }
+  .aura-equidistant-nav .apple-cn-nav-links li { flex: 0 0 auto; }
+  .aura-equidistant-nav .apple-cn-nav-links button {
     font-size: 12px;
-    font-weight: 500;
-    color: #1d1d1f;
-    white-space: nowrap;
-    padding: 3px 2px;
-    cursor: pointer;
+    padding: 6px 2px;
+  }
+  .aura-equidistant-nav .apple-cn-nav-actions {
+    display: flex !important;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .aura-equidistant-nav {
+    padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)) !important;
+  }
+  .wabi-theme .apple-flyout-nav-inner {
+    max-height: calc(100dvh - 50px);
+    overflow-y: auto;
+    padding: 14px 20px 20px;
+    gap: 16px;
   }
 }
 
@@ -389,7 +471,7 @@ html, body.apple-cn-page {
 .home-focal-dock {
   position: fixed;
   left: 50%;
-  bottom: 18px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translate3d(-50%, 16px, 0);
   z-index: 950;
   display: none;
@@ -2413,20 +2495,22 @@ html, body.apple-cn-page {
 }
 .buy-cons-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
 }
 .buy-cons-name-wrap {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
   gap: 7px;
+  width: 100%;
   min-width: 0;
 }
 .buy-cons-check {
   flex: 0 0 15px;
   width: 15px;
   height: 15px;
+  margin-top: 2px;
   border-radius: 50%;
   border: 1.5px solid rgba(0, 0, 0, 0.22);
   background: #ffffff;
@@ -2451,16 +2535,19 @@ html, body.apple-cn-page {
 .buy-cons-name {
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.35;
   color: #1d1d1f;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
 }
 .buy-cons-price {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #515154;
+  color: #6e6e73;
+  padding-left: 22px;
   white-space: nowrap;
 }
 .buy-consumable-card.selected .buy-cons-price {
@@ -2564,7 +2651,9 @@ html, body.apple-cn-page {
   .partner-dossier-head { flex-direction: column; }
   .partner-dossier-flap { align-items: flex-start; }
   .buy-paymode-grid,
-  .buy-anesthesia-grid,
+  .buy-anesthesia-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
   .buy-consumable-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
@@ -2576,13 +2665,16 @@ html, body.apple-cn-page {
     height: clamp(240px, 38vh, 320px);
   }
   .home-focal-dock {
-    bottom: 10px;
-    padding: 6px 12px;
-    gap: 0;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 7px 14px 8px;
+    gap: 5px;
+    max-width: calc(100vw - 20px);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
   }
   .home-focal-ruler {
-    display: none;
+    display: flex;
+    width: min(210px, 68vw);
+    height: 14px;
   }
   .home-focal-readout {
     gap: 8px;
@@ -2659,6 +2751,7 @@ html, body.apple-cn-page {
   flex: 0 0 15px;
   width: 15px;
   height: 15px;
+  margin-top: 2px;
   border-radius: 50%;
   border: 1.5px solid rgba(0, 0, 0, 0.24);
   background: #ffffff;

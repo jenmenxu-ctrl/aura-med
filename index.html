@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" id="themeColorMeta" />
   <title>AURA 素白医美</title>
   <link rel="icon" type="image/svg+xml" href="./assets/brand/icon.svg" />
@@ -17,7 +17,7 @@
   <!-- 1. 1:1 Apple.com.cn 44px 等距极简顶栏（微针图标点击即原商店全馆索引，与右侧六大分馆严格等距） -->
   <header class="globalnav globalnav-light" id="globalnavHeader" onmouseenter="StoreApp.onHeaderMouseEnter()" onmouseleave="StoreApp.onHeaderMouseLeave()">
     <div class="globalnav-inner apple-cn-nav-inner aura-equidistant-nav">
-      <button type="button" class="nav-eq-item nav-needle-btn" id="appleLogoMenuTrigger" onclick="StoreApp.navigateHome()" onmouseenter="StoreApp.scheduleNavFlyout('ALL')" aria-expanded="false" aria-label="AURA 返回首页" title="返回首页">
+      <button type="button" class="nav-eq-item nav-needle-btn" id="appleLogoMenuTrigger" onclick="StoreApp.onNavItemClick('ALL')" onmouseenter="StoreApp.scheduleNavFlyout('ALL')" aria-expanded="false" aria-label="AURA 导航菜单与首页" title="导航菜单 / 返回首页">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <g transform="rotate(-45 12 12)">
             <line x1="2.5" y1="9.5" x2="2.5" y2="14.5"/>
@@ -31,12 +31,12 @@
       </button>
 
       <ul class="globalnav-links apple-cn-nav-links" id="topNavLinks">
-        <li><button type="button" class="nav-eq-item" data-nav="surgery" onmouseenter="StoreApp.scheduleNavFlyout('surgery')" onclick="StoreApp.navigateCategory('surgery')">整形手术</button></li>
-        <li><button type="button" class="nav-eq-item" data-nav="dental" onmouseenter="StoreApp.scheduleNavFlyout('dental')" onclick="StoreApp.navigateCategory('dental')">口腔美学</button></li>
-        <li><button type="button" class="nav-eq-item" data-nav="visiting" onmouseenter="StoreApp.scheduleNavFlyout('visiting')" onclick="StoreApp.navigateCategory('visiting')">上门医师</button></li>
-        <li><button type="button" class="nav-eq-item" data-nav="dermatology" onmouseenter="StoreApp.scheduleNavFlyout('dermatology')" onclick="StoreApp.navigateCategory('dermatology')">皮肤光电</button></li>
-        <li><button type="button" class="nav-eq-item" data-nav="bone" onmouseenter="StoreApp.scheduleNavFlyout('bone')" onclick="StoreApp.navigateCategory('bone')">韩国磨骨</button></li>
-        <li><button type="button" class="nav-eq-item" data-nav="partners" onmouseenter="StoreApp.scheduleNavFlyout('partners')" onclick="StoreApp.navigateCategory('partners')">全国院所</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="surgery" onmouseenter="StoreApp.scheduleNavFlyout('surgery')" onclick="StoreApp.onNavItemClick('surgery')">整形手术</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="dental" onmouseenter="StoreApp.scheduleNavFlyout('dental')" onclick="StoreApp.onNavItemClick('dental')">口腔美学</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="visiting" onmouseenter="StoreApp.scheduleNavFlyout('visiting')" onclick="StoreApp.onNavItemClick('visiting')">上门医师</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="dermatology" onmouseenter="StoreApp.scheduleNavFlyout('dermatology')" onclick="StoreApp.onNavItemClick('dermatology')">皮肤光电</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="bone" onmouseenter="StoreApp.scheduleNavFlyout('bone')" onclick="StoreApp.onNavItemClick('bone')">韩国磨骨</button></li>
+        <li><button type="button" class="nav-eq-item" data-nav="partners" onmouseenter="StoreApp.scheduleNavFlyout('partners')" onclick="StoreApp.onNavItemClick('partners')">全国院所</button></li>
       </ul>
 
       <div class="globalnav-actions apple-cn-nav-actions">
@@ -89,14 +89,6 @@
     </div>
   </header>
 
-  <nav class="mobile-cat-ribbon" aria-label="移动端分馆导航">
-    <button type="button" onclick="StoreApp.navigateCategory('surgery')">整形手术</button>
-    <button type="button" onclick="StoreApp.navigateCategory('dental')">口腔美学</button>
-    <button type="button" onclick="StoreApp.navigateCategory('visiting')">上门医师</button>
-    <button type="button" onclick="StoreApp.navigateCategory('dermatology')">皮肤光电</button>
-    <button type="button" onclick="StoreApp.navigateCategory('bone')">韩国磨骨</button>
-    <button type="button" onclick="StoreApp.navigateCategory('partners')">全国院所</button>
-  </nav>
   <div class="apple-curtain-backdrop" id="appleCurtainBackdrop" onclick="StoreApp.closeAllFlyouts()"></div>
 
   <!-- ==================== 2. 五大纯白独立视图 ==================== -->
