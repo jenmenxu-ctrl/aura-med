@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F4F6F9"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="1184" height="324" rx="26" fill="url(#bg)" stroke="#CBD5E1" stroke-width="1.5"/>
+  <line x1="8" y1="84" x2="1192" y2="84" stroke="#E2E8F0" stroke-width="0.75" stroke-opacity="0.55"/>
+  <line x1="296" y1="8" x2="296" y2="332" stroke="#E2E8F0" stroke-width="0.75" stroke-opacity="0.55"/>
+  
+  <circle cx="152" cy="170" r="78" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <circle cx="152" cy="170" r="50" stroke="#94A3B8" stroke-width="1.2"/>
+  <path d="M152 128 L182 204 H168 L161 185 H143 L136 204 H122 L152 128 Z M147 174 H157 L152 158 L147 174 Z" fill="#0F172A"/>
+
+  <text x="340" y="132" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', sans-serif" font-size="52" font-weight="700" letter-spacing="-1" fill="#0F172A">AURA 素白医美官网</text>
+  <rect x="340" y="34" width="136" height="28" rx="14" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="408" y="53" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="600" fill="#334155">AURA · 素白医美</text>
+  <text x="340" y="180" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'SF Pro Text', sans-serif" font-size="21" font-weight="500" fill="#334155">以苹果素白设计语言重构医疗美学展示：克制留白、清晰类目、原生级动效</text>
+  <text x="340" y="212" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="14.5" fill="#64748B">Porcelain Clinical Aesthetics Storefront & Structured Service Catalog</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'SF Pro Text', sans-serif" font-size="13" font-weight="500">
+    <rect x="340" y="246" width="142" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/><text x="411.0" y="266" text-anchor="middle" fill="#334155">素白临床美学</text>
+    <rect x="494" y="246" width="142" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/><text x="565.0" y="266" text-anchor="middle" fill="#334155">数据驱动目录</text>
+    <rect x="648" y="246" width="154" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/><text x="725.0" y="266" text-anchor="middle" fill="#334155">WebP 首屏预加载</text>
+    <rect x="814" y="246" width="130" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/><text x="879.0" y="266" text-anchor="middle" fill="#334155">PWA 主屏安装</text>
+  </g>
+</svg>
